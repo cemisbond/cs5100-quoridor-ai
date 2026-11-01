@@ -1,0 +1,1480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quanridor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --page: #dde3e5;
+  --surface: #eef1f2;
+  --ink: #1e2a30;
+  --muted: #55646b;
+  --line: #b9c3c7;
+  --frame: #5e3f24;
+  --groove: #7b5636;
+  --cell: #d8b27c;
+  --grain-opacity: .55;
+  --wall: #2e1c10;
+  --label: #ecdcbf;
+  --p1: #22408f;
+  --p2: #9a2236;
+  --pawn-rim: #f6ead3;
+  --fog: #e2e9ec;
+  --ghost-ok: #2e7d4f;
+  --ghost-bad: #b3261e;
+  --focus: #22408f;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #182026; --surface: #212b32; --ink: #e3e8ea; --muted: #9aa8ae; --line: #34424b;
+    --frame: #24170d; --groove: #36251a; --cell: #7a593a; --grain-opacity: .75; --wall: #ebdcbe;
+    --label: #c9b593; --p1: #8fa8f5; --p2: #f08a9a; --pawn-rim: #1b1209; --fog: #3b4a55;
+    --ghost-ok: #5fc98a; --ghost-bad: #ff7a70; --focus: #8fa8f5;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #182026; --surface: #212b32; --ink: #e3e8ea; --muted: #9aa8ae; --line: #34424b;
+  --frame: #24170d; --groove: #36251a; --cell: #7a593a; --grain-opacity: .75; --wall: #ebdcbe;
+  --label: #c9b593; --p1: #8fa8f5; --p2: #f08a9a; --pawn-rim: #1b1209; --fog: #3b4a55;
+  --ghost-ok: #5fc98a; --ghost-bad: #ff7a70; --focus: #8fa8f5;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 16px/1.5 Figtree, "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.app { max-width: 1160px; margin: 0 auto; padding: 22px clamp(16px, 3vw, 32px) 40px; }
+.top { margin-bottom: 18px; }
+h1 {
+  font-family: "Young Serif", Georgia, "Times New Roman", serif;
+  font-weight: 400; font-size: clamp(1.875rem, 3.2vw, 2.5rem); line-height: 1.1; margin: 0;
+}
+.tagline { margin: 6px 0 0; color: var(--muted); max-width: 60ch; }
+.layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) 330px;
+  gap: clamp(20px, 3vw, 44px); align-items: start;
+}
+.board-area { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+#board {
+  display: block; width: 100%; height: auto; aspect-ratio: 1;
+  max-width: min(760px, calc(100vh - 150px)); min-width: 280px;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  border-radius: 22px;
+}
+#board:focus { outline: none; }
+#board:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.touch-hint { margin: 10px 0 0; color: var(--muted); font-size: .9375rem; text-align: center; }
+
+/* board drawing */
+.frame { fill: var(--frame); }
+.groove { fill: var(--groove); }
+.cell { fill: var(--cell); }
+.grain { opacity: var(--grain-opacity); }
+.goal.p0 { fill: var(--p1); }
+.goal.p1 { fill: var(--p2); }
+.fog rect { fill: var(--fog); opacity: 0; transition: opacity .7s ease; }
+.fog rect.on { opacity: .95; }
+.hint { opacity: .62; pointer-events: none; }
+.hint.p0, .ghost-pawn.p0 { fill: var(--p1); }
+.hint.p1, .ghost-pawn.p1 { fill: var(--p2); }
+.ghost-pawn { opacity: .38; pointer-events: none; }
+.wall { fill: var(--wall); }
+.wall.new { animation: wall-in .3s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes wall-in { from { opacity: 0; transform: scale(.6); } }
+.wall-owner.p0 { fill: var(--p1); }
+.wall-owner.p1 { fill: var(--p2); }
+.ghost { pointer-events: none; }
+.ghost.ok { fill: var(--ghost-ok); opacity: .75; }
+.ghost.bad { fill: var(--ghost-bad); opacity: .6; }
+.pawn { transition: transform .28s cubic-bezier(.3, .7, .3, 1); pointer-events: none; }
+.pawn.no-anim { transition: none; }
+.pawn.p0 .pawn-body { fill: var(--p1); }
+.pawn.p1 .pawn-body { fill: var(--p2); }
+.pawn-body { stroke: var(--pawn-rim); stroke-width: 3; }
+.pawn-shadow { fill: #000; opacity: .28; }
+.pawn-shine { fill: #fff; opacity: .22; }
+.labels text { fill: var(--label); font: 600 15px Figtree, system-ui, sans-serif; text-anchor: middle; }
+.kbd-cursor { fill: none; stroke: var(--focus); stroke-width: 4; pointer-events: none; }
+
+/* panel */
+.panel { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.status h2 {
+  font-family: "Young Serif", Georgia, "Times New Roman", serif;
+  font-weight: 400; font-size: 1.625rem; line-height: 1.2; margin: 0;
+}
+.status p { margin: 6px 0 0; color: var(--muted); min-height: 3em; }
+.status p.flash { color: var(--ghost-bad); }
+.players { display: grid; gap: 6px; }
+.player {
+  display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 12px;
+  padding: 9px 12px; border-radius: 10px; border: 1px solid transparent;
+}
+.player.active { border-color: var(--line); background: var(--surface); }
+.swatch { width: 18px; height: 18px; border-radius: 50%; }
+.swatch.p0 { background: var(--p1); }
+.swatch.p1 { background: var(--p2); }
+.player-name { font-weight: 600; line-height: 1.25; }
+.player-meta { color: var(--muted); font-size: .875rem; line-height: 1.3; }
+.pips { display: flex; gap: 3px; }
+.pip { width: 5px; height: 18px; border-radius: 2px; background: var(--wall); }
+.pip.used { opacity: .16; }
+.controls { display: grid; gap: 8px; }
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; }
+button {
+  font: inherit; font-weight: 500; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; min-height: 44px;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button[aria-pressed="true"], button.primary { background: var(--ink); color: var(--page); border-color: var(--ink); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 2px;
+}
+kbd {
+  font: 500 .75rem/1.4 Figtree, system-ui, sans-serif; color: inherit; opacity: .6;
+  border: 1px solid currentColor; border-radius: 4px; padding: 0 4px;
+}
+@media (hover: none) { kbd { display: none; } }
+.rot-icon { display: inline-block; background: currentColor; border-radius: 1px; }
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.settings-body { display: grid; gap: 14px; padding: 12px 0 4px; }
+label.field { display: grid; gap: 6px; font-weight: 500; }
+select {
+  font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 9px; padding: 9px 10px; min-height: 44px;
+}
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+fieldset:disabled { opacity: .5; }
+legend { font-weight: 500; padding: 0; margin-bottom: 6px; }
+label.check { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-color: var(--ink); margin: 0; }
+.note { margin: 0; color: var(--muted); font-size: .875rem; }
+.log-wrap h3 { font-size: 1rem; font-weight: 600; margin: 0 0 6px; }
+#log {
+  margin: 0; padding: 0 0 0 2.4em; max-height: 210px; overflow-y: auto;
+  color: var(--muted); font-size: .9375rem; line-height: 1.6;
+}
+#log li.p0::marker { color: var(--p1); }
+#log li.p1::marker { color: var(--p2); }
+#log:empty::before { content: "No moves yet."; margin-left: -2.4em; }
+.rules { margin: 10px 0 4px; padding-left: 1.2em; color: var(--muted); display: grid; gap: 6px; max-width: 62ch; }
+.rules + .note { margin-top: 8px; }
+
+/* overlays */
+.handoff {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: var(--page);
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.handoff[hidden] { display: none; }
+.handoff-card { max-width: 380px; text-align: center; display: grid; gap: 14px; justify-items: center; }
+.handoff-card h2, dialog h2 {
+  font-family: "Young Serif", Georgia, "Times New Roman", serif; font-weight: 400;
+  font-size: 1.875rem; line-height: 1.15; margin: 0;
+}
+.handoff-card p, dialog p { margin: 0; color: var(--muted); }
+dialog {
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink);
+  padding: 26px; width: min(420px, calc(100vw - 32px));
+}
+dialog[open] { display: grid; gap: 14px; }
+dialog::backdrop { background: rgb(0 0 0 / .35); }
+
+@media (max-width: 880px) {
+  .layout { grid-template-columns: 1fr; }
+  #board { max-width: 620px; }
+  .status p { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fog rect, .pawn { transition: none; }
+  .wall.new { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Quanridor</h1>
+    <p class="tagline">Race your pawn to the far side of the board. Fog hides most of what your opponent does, so every wall is a guess.</p>
+  </header>
+
+  <main class="layout">
+    <section class="board-area" aria-label="Board">
+      <svg id="board" tabindex="0" role="application"
+           aria-label="Game board. Arrow keys choose a square, Enter acts, W switches to walls, R rotates a wall."
+           aria-describedby="status-sub"></svg>
+      <p id="touch-hint" class="touch-hint" hidden>Tap the same spot again to place the wall.</p>
+    </section>
+
+    <aside class="panel">
+      <div class="status" aria-live="polite">
+        <h2 id="status-main">Loading</h2>
+        <p id="status-sub"></p>
+      </div>
+
+      <div class="players" id="players"></div>
+
+      <div class="controls">
+        <div class="row" role="group" aria-label="Action">
+          <button id="mode-move" type="button" aria-pressed="true">Move <kbd>M</kbd></button>
+          <button id="mode-wall" type="button" aria-pressed="false">Wall <kbd>W</kbd></button>
+          <button id="rotate" type="button" aria-label="Rotate wall"><span id="rot-icon" class="rot-icon"></span> Rotate <kbd>R</kbd></button>
+        </div>
+        <div class="row">
+          <button id="undo" type="button">Undo <kbd>U</kbd></button>
+          <button id="new-game" type="button" class="primary">New game</button>
+        </div>
+      </div>
+
+      <section class="log-wrap">
+        <h3>Moves</h3>
+        <ol id="log"></ol>
+      </section>
+
+      <details id="settings">
+        <summary>Game settings</summary>
+        <div class="settings-body">
+          <label class="field">Opponent
+            <select id="opt-opponent">
+              <option value="easy">Easy bot (random moves)</option>
+              <option value="medium">Medium bot (shortest path)</option>
+              <option value="hard">Hard bot (plans around your reply)</option>
+              <option value="local">Second player on this device</option>
+            </select>
+          </label>
+          <fieldset id="seat-field">
+            <legend>Turn order</legend>
+            <label class="check"><input type="radio" name="seat" value="1"> Go first</label>
+            <label class="check"><input type="radio" name="seat" value="2"> Go second</label>
+          </fieldset>
+          <label class="check"><input type="checkbox" id="opt-fog"> Fog of war</label>
+          <label class="check"><input type="checkbox" id="opt-start"> Choose your start square</label>
+          <label class="check"><input type="checkbox" id="opt-reveal"> Show the whole board</label>
+          <p class="note">Showing the whole board takes effect right away. Everything else applies to the next game.</p>
+          <button id="apply" type="button" class="primary">Start a game with these settings</button>
+        </div>
+      </details>
+
+      <details>
+        <summary>How to play</summary>
+        <ul class="rules">
+          <li>Get your pawn to the far side first. On your turn, move one square or place a wall.</li>
+          <li>A wall blocks two squares. It can’t overlap another wall or leave either pawn with no way through.</li>
+          <li>When the pawns meet, jump over. If a wall or the edge is behind the other pawn, step diagonally instead.</li>
+          <li>Fog covers the far half of the board. You always see the squares next to your pawn. A wall you place lights up the squares around it and darkens them for your opponent.</li>
+          <li>If the first player reaches the far side, the second player gets one last move. Reaching it too makes a draw. After 200 turns the game is a draw.</li>
+          <li>The colored line at each edge marks the side that player is racing to.</li>
+          <li>To place a wall, choose Wall, point between squares, and click. Press R or right-click to rotate. On a touchscreen, tap once to preview and again to place.</li>
+        </ul>
+        <p class="note">These rules match the Python port, whose fog rules are a reconstruction of the original Quanridor.</p>
+      </details>
+    </aside>
+  </main>
+</div>
+
+<div id="handoff" class="handoff" hidden>
+  <div class="handoff-card">
+    <h2 id="handoff-title">Player 2’s turn</h2>
+    <p id="handoff-text">Pass the device. The board stays hidden until you’re ready.</p>
+    <button id="handoff-go" type="button" class="primary">Show my view</button>
+  </div>
+</div>
+
+<dialog id="result" aria-labelledby="result-title">
+  <h2 id="result-title">Draw</h2>
+  <p id="result-body"></p>
+  <div class="row">
+    <button id="result-again" type="button" class="primary">Play again</button>
+    <button id="result-close" type="button">Look at the board</button>
+  </div>
+</dialog>
+
+<script>
+/* Quanridor rules engine and bots: a browser port of the Python package (quanridor-py).
+   Same coordinates, rules defaults and 209-action encoding as engine.py. */
+const Quanridor = (() => {
+  "use strict";
+  const N = 9, WN = 8, NUM_CELLS = 81, NUM_SLOTS = 64, H = 0, V = 1;
+  const HOFF = 81, VOFF = 145, NUM_ACTIONS = 209, UNREACH = 999;
+  const DIRS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  const COLS = "abcdefghi";
+
+  const DEFAULT_RULES = Object.freeze({
+    walls_per_player: 10, choose_start: true, default_start_col: 4, fog_of_war: true,
+    home_visibility: 1, middle_visibility: 0, enemy_visibility: -1,
+    wall_vis_near: 2, wall_vis_far: 1, wall_affects_opponent: true,
+    see_adjacent_to_pawn: true, max_turns: 200, last_chance: true,
+  });
+
+  const homeRow = (p) => (p === 0 ? 0 : N - 1);
+  const goalRow = (p) => (p === 0 ? N - 1 : 0);
+  const moveAction = (x, y) => y * N + x;
+  const wallAction = (o, cx, cy) => (o === H ? HOFF : VOFF) + cy * WN + cx;
+  const isMove = (a) => a >= 0 && a < NUM_CELLS;
+  const actionCell = (a) => [a % N, (a / N) | 0];
+  const actionWall = (a) => {
+    const o = a < VOFF ? H : V;
+    const s = a - (o === H ? HOFF : VOFF);
+    return [o, s % WN, (s / WN) | 0];
+  };
+  const cellStr = (x, y) => COLS[x] + (y + 1);
+  const actionStr = (a) => {
+    if (isMove(a)) { const [x, y] = actionCell(a); return cellStr(x, y); }
+    const [o, cx, cy] = actionWall(a);
+    return cellStr(cx, cy) + (o === H ? "h" : "v");
+  };
+
+  function wallFootprint(o, cx, cy) {
+    const inside = ([x, y]) => x >= 0 && x < N && y >= 0 && y < N;
+    const near = [[cx, cy], [cx + 1, cy], [cx, cy + 1], [cx + 1, cy + 1]];
+    const far = [[cx - 1, cy], [cx - 1, cy + 1], [cx + 2, cy], [cx + 2, cy + 1],
+                 [cx, cy - 1], [cx + 1, cy - 1], [cx, cy + 2], [cx + 1, cy + 2]];
+    return [near.filter(inside), far.filter(inside)];
+  }
+
+  function wallEdges(o, cx, cy) {
+    return o === H ? [cy * N + cx, cy * N + cx + 1]
+                   : [NUM_CELLS + cy * N + cx, NUM_CELLS + (cy + 1) * N + cx];
+  }
+
+  function wallsCuttingEdge(e) {
+    const out = [];
+    if (e < NUM_CELLS) {
+      const x = e % N, y = (e / N) | 0;
+      for (const cx of [x - 1, x]) if (cx >= 0 && cx < WN) out.push([H, cx, y]);
+    } else {
+      const i = e - NUM_CELLS, x = i % N, y = (i / N) | 0;
+      for (const cy of [y - 1, y]) if (cy >= 0 && cy < WN) out.push([V, x, cy]);
+    }
+    return out;
+  }
+
+  function pathEdges(path) {
+    const s = new Set();
+    for (let k = 0; k + 1 < path.length; k++) {
+      const a = path[k], b = path[k + 1];
+      if (b === a + N) s.add(a);
+      else if (b === a - N) s.add(b);
+      else if (b === a + 1) s.add(NUM_CELLS + a);
+      else s.add(NUM_CELLS + b);
+    }
+    return s;
+  }
+
+  class Game {
+    constructor(rules) {
+      const r = (this.rules = Object.assign({}, DEFAULT_RULES, rules || {}));
+      this.pos = [-1, -1];
+      this.wallsLeft = [r.walls_per_player, r.walls_per_player];
+      this.slots = new Uint8Array(NUM_SLOTS);   // 0 empty, 1 H, 2 V
+      this.owner = new Int8Array(NUM_SLOTS).fill(-1);
+      this.up = new Uint8Array(NUM_CELLS);
+      this.right = new Uint8Array(NUM_CELLS);
+      this.vis = [this._initVis(0), this._initVis(1)];
+      this.current = 0;
+      this.turn = 0;
+      this.winner = null;
+      this.endReason = null;
+      this.pending = null;
+      this.history = [];
+      this.actors = [];
+      if (r.choose_start) this.phase = "setup";
+      else {
+        const c = r.default_start_col;
+        this.pos = [c, (N - 1) * N + c];
+        this.phase = "play";
+      }
+    }
+
+    get over() { return this.phase === "over"; }
+
+    copy() {
+      const s = Object.create(Game.prototype);
+      s.rules = this.rules;
+      s.pos = this.pos.slice();
+      s.wallsLeft = this.wallsLeft.slice();
+      s.slots = this.slots.slice();
+      s.owner = this.owner.slice();
+      s.up = this.up.slice();
+      s.right = this.right.slice();
+      s.vis = [this.vis[0].slice(), this.vis[1].slice()];
+      s.current = this.current;
+      s.turn = this.turn;
+      s.winner = this.winner;
+      s.endReason = this.endReason;
+      s.pending = this.pending;
+      s.phase = this.phase;
+      s.history = this.history.slice();
+      s.actors = this.actors.slice();
+      return s;
+    }
+
+    canStep(x, y, dx, dy) {
+      if (dy === 1) return y < N - 1 && !this.up[y * N + x];
+      if (dy === -1) return y > 0 && !this.up[(y - 1) * N + x];
+      if (dx === 1) return x < N - 1 && !this.right[y * N + x];
+      return x > 0 && !this.right[y * N + x - 1];
+    }
+
+    slotFree(o, cx, cy) {
+      const s = cy * WN + cx, sl = this.slots;
+      if (sl[s]) return false;
+      if (o === H) {
+        if (cx > 0 && sl[s - 1] === 1) return false;
+        if (cx < WN - 1 && sl[s + 1] === 1) return false;
+      } else {
+        if (cy > 0 && sl[s - WN] === 2) return false;
+        if (cy < WN - 1 && sl[s + WN] === 2) return false;
+      }
+      return true;
+    }
+
+    _setBlocks(o, cx, cy, v) {
+      if (o === H) { this.up[cy * N + cx] = v; this.up[cy * N + cx + 1] = v; }
+      else { this.right[cy * N + cx] = v; this.right[(cy + 1) * N + cx] = v; }
+    }
+
+    shortestPath(p) {
+      const start = this.pos[p];
+      if (start < 0) return null;
+      const goal = goalRow(p);
+      if (((start / N) | 0) === goal) return [start];
+      const parent = new Int16Array(NUM_CELLS).fill(-2);
+      parent[start] = -1;
+      const q = new Int16Array(NUM_CELLS);
+      let head = 0, tail = 0;
+      q[tail++] = start;
+      while (head < tail) {
+        const ci = q[head++], x = ci % N, y = (ci / N) | 0;
+        for (const [dx, dy] of DIRS) {
+          if (!this.canStep(x, y, dx, dy)) continue;
+          const ni = ci + dy * N + dx;
+          if (parent[ni] !== -2) continue;
+          parent[ni] = ci;
+          if (y + dy === goal) {
+            const path = [];
+            for (let k = ni; k !== -1; k = parent[k]) path.push(k);
+            return path.reverse();
+          }
+          q[tail++] = ni;
+        }
+      }
+      return null;
+    }
+
+    hasPath(p) { return this.shortestPath(p) !== null; }
+
+    pathLength(p) { const path = this.shortestPath(p); return path ? path.length - 1 : UNREACH; }
+
+    distanceField(p) {
+      const dist = new Int16Array(NUM_CELLS).fill(UNREACH);
+      const q = new Int16Array(NUM_CELLS);
+      let head = 0, tail = 0;
+      const g = goalRow(p);
+      for (let x = 0; x < N; x++) { dist[g * N + x] = 0; q[tail++] = g * N + x; }
+      while (head < tail) {
+        const ci = q[head++], x = ci % N, y = (ci / N) | 0;
+        for (const [dx, dy] of DIRS) {
+          if (!this.canStep(x, y, dx, dy)) continue;
+          const ni = ci + dy * N + dx;
+          if (dist[ni] === UNREACH) { dist[ni] = dist[ci] + 1; q[tail++] = ni; }
+        }
+      }
+      return dist;
+    }
+
+    _pathsEdges() {
+      return [0, 1].map((p) => { const path = this.shortestPath(p); return path ? pathEdges(path) : null; });
+    }
+
+    _wallKeepsPaths(o, cx, cy, paths) {
+      const [e1, e2] = wallEdges(o, cx, cy);
+      if (paths.every((ps) => ps && !ps.has(e1) && !ps.has(e2))) return true;
+      this._setBlocks(o, cx, cy, 1);
+      const ok = this.hasPath(0) && this.hasPath(1);
+      this._setBlocks(o, cx, cy, 0);
+      return ok;
+    }
+
+    pawnMoves(p = this.current) {
+      const me = this.pos[p], opp = this.pos[1 - p];
+      const x = me % N, y = (me / N) | 0, out = [];
+      for (const [dx, dy] of DIRS) {
+        if (!this.canStep(x, y, dx, dy)) continue;
+        const nx = x + dx, ny = y + dy, ni = ny * N + nx;
+        if (ni !== opp) { out.push(ni); continue; }
+        if (this.canStep(nx, ny, dx, dy)) out.push(ni + dy * N + dx);
+        else for (const [pdx, pdy] of [[dy, dx], [-dy, -dx]]) {
+          if (this.canStep(nx, ny, pdx, pdy)) out.push((ny + pdy) * N + nx + pdx);
+        }
+      }
+      return out;
+    }
+
+    wallLegal(o, cx, cy, p = this.current) {
+      if (this.phase !== "play" || this.wallsLeft[p] <= 0) return false;
+      if (cx < 0 || cx >= WN || cy < 0 || cy >= WN || !this.slotFree(o, cx, cy)) return false;
+      return this._wallKeepsPaths(o, cx, cy, this._pathsEdges());
+    }
+
+    isLegal(a) {
+      if (this.over || !(a >= 0 && a < NUM_ACTIONS)) return false;
+      const p = this.current;
+      if (isMove(a)) {
+        if (this.phase === "setup") return ((a / N) | 0) === homeRow(p);
+        return this.pawnMoves(p).includes(a);
+      }
+      if (this.phase !== "play") return false;
+      const [o, cx, cy] = actionWall(a);
+      return this.wallLegal(o, cx, cy, p);
+    }
+
+    legalActions() {
+      if (this.over) return [];
+      const p = this.current;
+      if (this.phase === "setup") return Array.from({ length: N }, (_, x) => moveAction(x, homeRow(p)));
+      const acts = this.pawnMoves(p).sort((a, b) => a - b);
+      if (this.wallsLeft[p] > 0) {
+        const paths = this._pathsEdges();
+        for (const [o, base] of [[H, HOFF], [V, VOFF]]) {
+          for (let cy = 0; cy < WN; cy++) for (let cx = 0; cx < WN; cx++) {
+            if (this.slotFree(o, cx, cy) && this._wallKeepsPaths(o, cx, cy, paths)) acts.push(base + cy * WN + cx);
+          }
+        }
+      }
+      return acts;
+    }
+
+    actionMask() {
+      const m = new Array(NUM_ACTIONS).fill(false);
+      for (const a of this.legalActions()) m[a] = true;
+      return m;
+    }
+
+    step(a, validate = true) {
+      if (this.over) throw new Error("the game is over");
+      if (validate && !this.isLegal(a)) throw new Error(`illegal action ${a} (${actionStr(a)})`);
+      const p = this.current;
+      this.history.push(a);
+      this.actors.push(p);
+      if (isMove(a)) {
+        this.pos[p] = a;
+        if (this.phase === "setup") {
+          if (this.pos[1 - p] < 0) this.current = 1 - p;
+          else { this.phase = "play"; this.current = 0; }
+          return;
+        }
+      } else {
+        const [o, cx, cy] = actionWall(a);
+        this.slots[cy * WN + cx] = 1 + o;
+        this.owner[cy * WN + cx] = p;
+        this._setBlocks(o, cx, cy, 1);
+        this.wallsLeft[p] -= 1;
+        this._applyWallVis(p, o, cx, cy);
+      }
+      this.turn += 1;
+      this._resolveEnd(p);
+      if (!this.over) this.current = 1 - p;
+    }
+
+    _resolveEnd(p) {
+      const reached = ((this.pos[p] / N) | 0) === goalRow(p);
+      if (this.pending !== null) {
+        if (reached) this._finish(null, "both_reached");
+        else this._finish(this.pending, "goal");
+      } else if (reached) {
+        if (p === 0 && this.rules.last_chance) this.pending = 0;
+        else this._finish(p, "goal");
+      } else if (this.rules.max_turns && this.turn >= this.rules.max_turns) {
+        this._finish(null, "max_turns");
+      }
+    }
+
+    _finish(winner, reason) { this.phase = "over"; this.winner = winner; this.endReason = reason; }
+
+    _initVis(p) {
+      const r = this.rules, vis = new Int16Array(NUM_CELLS), mid = (N / 2) | 0;
+      for (let y = 0; y < N; y++) {
+        const v = y === mid ? r.middle_visibility
+          : ((y < mid) === (p === 0) ? r.home_visibility : r.enemy_visibility);
+        for (let x = 0; x < N; x++) vis[y * N + x] = v;
+      }
+      return vis;
+    }
+
+    _applyWallVis(p, o, cx, cy) {
+      const r = this.rules, [near, far] = wallFootprint(o, cx, cy);
+      for (const [cells, amt] of [[near, r.wall_vis_near], [far, r.wall_vis_far]]) {
+        for (const [x, y] of cells) {
+          const i = y * N + x;
+          this.vis[p][i] += amt;
+          if (r.wall_affects_opponent) this.vis[1 - p][i] -= amt;
+        }
+      }
+    }
+
+    isVisible(p, i) {
+      if (!this.rules.fog_of_war) return true;
+      const me = this.pos[p];
+      if (me >= 0) {
+        if (me === i) return true;
+        if (this.rules.see_adjacent_to_pawn) {
+          const dx = Math.abs((me % N) - (i % N)), dy = Math.abs(((me / N) | 0) - ((i / N) | 0));
+          if (dx + dy === 1) return true;
+        }
+      }
+      return this.vis[p][i] >= 0;
+    }
+
+    visibleMask(p) { return Array.from({ length: NUM_CELLS }, (_, i) => this.isVisible(p, i)); }
+
+    observation(p = this.current) {
+      const mask = this.visibleMask(p);
+      const board = Array.from({ length: N }, (_, y) => Array.from({ length: N }, (_, x) => (mask[y * N + x] ? 0 : -1)));
+      const me = this.pos[p], opp = this.pos[1 - p];
+      if (me >= 0) board[(me / N) | 0][me % N] = 1;
+      const oppVisible = opp >= 0 && mask[opp];
+      if (oppVisible) board[(opp / N) | 0][opp % N] = 2;
+      const hw = [], vw = [];
+      for (let cy = 0; cy < WN; cy++) {
+        hw.push([]); vw.push([]);
+        for (let cx = 0; cx < WN; cx++) {
+          hw[cy].push(this.slots[cy * WN + cx] === 1 ? 1 : 0);
+          vw[cy].push(this.slots[cy * WN + cx] === 2 ? 1 : 0);
+        }
+      }
+      return {
+        player: p, to_move: this.current, phase: this.phase, turn: this.turn, board,
+        position: me >= 0 ? [me % N, (me / N) | 0] : null,
+        opponent_position: oppVisible ? [opp % N, (opp / N) | 0] : null,
+        walls_left: this.wallsLeft[p], opponent_walls_left: this.wallsLeft[1 - p],
+        h_walls: hw, v_walls: vw,
+        action_mask: p === this.current && !this.over ? this.actionMask() : new Array(NUM_ACTIONS).fill(false),
+        winner: this.winner,
+      };
+    }
+
+    walls() {
+      const out = [];
+      for (let s = 0; s < NUM_SLOTS; s++) if (this.slots[s]) out.push([this.slots[s] - 1, s % WN, (s / WN) | 0]);
+      return out;
+    }
+
+    snapshot() {
+      const cell = (i) => (i >= 0 ? [i % N, (i / N) | 0] : null);
+      return {
+        phase: this.phase, current: this.current, turn: this.turn,
+        positions: this.pos.map(cell), walls_left: this.wallsLeft.slice(), walls: this.walls(),
+        winner: this.winner, end_reason: this.endReason, pending_winner: this.pending,
+        visibility: [Array.from(this.vis[0]), Array.from(this.vis[1])],
+      };
+    }
+
+    static replay(actions, rules) {
+      const g = new Game(rules);
+      for (const a of actions) g.step(a, false);
+      return g;
+    }
+
+    static fromPosition(positions, walls = [], wallsLeft = null, current = 0, turn = 0, rules = null) {
+      const g = new Game(rules);
+      g.phase = "play";
+      g.pos = positions.map(([x, y]) => y * N + x);
+      for (const [o, cx, cy] of walls) {
+        g.slots[cy * WN + cx] = 1 + o;
+        g._setBlocks(o, cx, cy, 1);
+      }
+      if (wallsLeft) g.wallsLeft = wallsLeft.slice();
+      g.current = current;
+      g.turn = turn;
+      return g;
+    }
+  }
+
+  // ------------------------------------------------------------------ bots
+
+  function mulberry32(seed) {
+    let t = seed >>> 0;
+    return () => {
+      t = (t + 0x6d2b79f5) >>> 0;
+      let r = Math.imul(t ^ (t >>> 15), 1 | t);
+      r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const legalFromMask = (mask) => mask.reduce((acc, ok, a) => (ok && acc.push(a), acc), []);
+
+  function wallsFromObs(obs) {
+    const out = [];
+    for (let cy = 0; cy < WN; cy++) for (let cx = 0; cx < WN; cx++) {
+      if (obs.h_walls[cy][cx]) out.push([H, cx, cy]);
+      if (obs.v_walls[cy][cx]) out.push([V, cx, cy]);
+    }
+    return out;
+  }
+
+  class RandomAgent {
+    constructor(seed, wallProb = 0.25) {
+      this.rng = mulberry32(seed ?? Math.floor(Math.random() * 2 ** 32));
+      this.wallProb = wallProb;
+      this.player = 0;
+    }
+    reset(p) { this.player = p; }
+    act(obs) {
+      const legal = legalFromMask(obs.action_mask);
+      const moves = legal.filter(isMove), walls = legal.filter((a) => !isMove(a));
+      const pick = (arr) => arr[Math.floor(this.rng() * arr.length)];
+      if (walls.length && (!moves.length || this.rng() < this.wallProb)) return pick(walls);
+      return pick(moves);
+    }
+  }
+
+  class BeliefAgent {
+    constructor(rules) { this.rules = Object.assign({}, DEFAULT_RULES, rules || {}); this.player = 0; this.lastSeen = null; }
+    reset(p) { this.player = p; this.lastSeen = null; }
+    opponentGuess(obs) {
+      if (obs.opponent_position) { this.lastSeen = obs.opponent_position; return this.lastSeen; }
+      const opp = 1 - this.player, target = this.lastSeen || [(N / 2) | 0, homeRow(opp)];
+      const hidden = [];
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (obs.board[y][x] === -1) hidden.push([x, y]);
+      if (!hidden.length) return target;
+      const dist = Game.fromPosition([[0, 0], [0, N - 1]], wallsFromObs(obs)).distanceField(opp);
+      let cands = hidden.filter(([x, y]) => dist[y * N + x] < UNREACH);
+      if (!cands.length) cands = hidden;
+      let best = null, bestKey = null;
+      for (const c of cands) {
+        const key = [Math.abs(c[0] - target[0]) + Math.abs(c[1] - target[1]), dist[c[1] * N + c[0]]];
+        if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) { best = c; bestKey = key; }
+      }
+      return best;
+    }
+    beliefState(obs) {
+      const me = this.player, positions = [null, null], wl = [0, 0];
+      positions[me] = obs.position;
+      positions[1 - me] = this.opponentGuess(obs);
+      wl[me] = obs.walls_left;
+      wl[1 - me] = obs.opponent_walls_left;
+      const rules = Object.assign({}, this.rules, { fog_of_war: false });
+      return Game.fromPosition(positions, wallsFromObs(obs), wl, me, obs.turn, rules);
+    }
+    setupAction() { return homeRow(this.player) * N + ((N / 2) | 0); }
+  }
+
+  function candidateWalls(s, mover) {
+    if (s.wallsLeft[mover] <= 0) return [];
+    const path = s.shortestPath(1 - mover);
+    if (!path) return [];
+    const out = new Set();
+    for (const e of pathEdges(path)) {
+      for (const [o, cx, cy] of wallsCuttingEdge(e)) if (s.wallLegal(o, cx, cy, mover)) out.add(wallAction(o, cx, cy));
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+
+  class GreedyAgent extends BeliefAgent {
+    act(obs) {
+      const legal = legalFromMask(obs.action_mask);
+      if (obs.phase === "setup") { const a = this.setupAction(); return legal.includes(a) ? a : legal[0]; }
+      const s = this.beliefState(obs), me = this.player, opp = 1 - me;
+      const dMe = s.pathLength(me), dOpp = s.pathLength(opp), legalSet = new Set(legal);
+      if (dOpp < dMe) {
+        let best = null, bestGain = 0;
+        for (const a of candidateWalls(s, me)) {
+          if (!legalSet.has(a)) continue;
+          const c = s.copy();
+          c.step(a, false);
+          const gain = (c.pathLength(opp) - dOpp) - (c.pathLength(me) - dMe);
+          if (gain > bestGain) { best = a; bestGain = gain; }
+        }
+        if (best !== null) return best;
+      }
+      const dist = s.distanceField(me);
+      const moves = legal.filter(isMove);
+      return moves.reduce((b, a) => (dist[a] < dist[b] || (dist[a] === dist[b] && a < b) ? a : b), moves[0]);
+    }
+  }
+
+  class MinimaxAgent extends BeliefAgent {
+    constructor(depth = 2, rules) { super(rules); this.depth = depth; }
+    act(obs) {
+      const legal = legalFromMask(obs.action_mask);
+      if (obs.phase === "setup") { const a = this.setupAction(); return legal.includes(a) ? a : legal[0]; }
+      const s = this.beliefState(obs), me = this.player, legalSet = new Set(legal);
+      let root = legal.filter((a) => isMove(a) && a !== s.pos[1 - me]);
+      root = root.concat(candidateWalls(s, me).filter((a) => legalSet.has(a)));
+      if (!root.length) return legal[0];
+      let best = root[0], bestVal = -Infinity, alpha = -Infinity;
+      for (const a of this.order(s, root)) {
+        const c = s.copy();
+        c.step(a, false);
+        const v = this.search(c, this.depth - 1, alpha, Infinity, me);
+        if (v > bestVal) { best = a; bestVal = v; }
+        alpha = Math.max(alpha, v);
+      }
+      return best;
+    }
+    order(s, actions) {
+      const dist = s.distanceField(s.current);
+      const key = (a) => (a < NUM_CELLS ? dist[a] : UNREACH);
+      return actions.slice().sort((a, b) => key(a) - key(b) || a - b);
+    }
+    children(s) { return this.order(s, s.pawnMoves(s.current).concat(candidateWalls(s, s.current))); }
+    search(s, depth, alpha, beta, root) {
+      if (s.over) return s.winner === null ? 0 : (s.winner === root ? 1000 + depth : -(1000 + depth));
+      if (depth <= 0) return this.evaluate(s, root);
+      const maximizing = s.current === root;
+      let value = maximizing ? -Infinity : Infinity;
+      for (const a of this.children(s)) {
+        const c = s.copy();
+        c.step(a, false);
+        const v = this.search(c, depth - 1, alpha, beta, root);
+        if (maximizing) { value = Math.max(value, v); alpha = Math.max(alpha, v); }
+        else { value = Math.min(value, v); beta = Math.min(beta, v); }
+        if (alpha >= beta) break;
+      }
+      return value;
+    }
+    evaluate(s, root) {
+      const opp = 1 - root;
+      return (s.pathLength(opp) - s.pathLength(root)) + 0.15 * (s.wallsLeft[root] - s.wallsLeft[opp])
+        + (s.current === root ? 0.5 : -0.5);
+    }
+  }
+
+  return {
+    N, WN, NUM_CELLS, NUM_ACTIONS, H, V, HOFF, VOFF, COLS, DEFAULT_RULES,
+    Game, RandomAgent, GreedyAgent, MinimaxAgent,
+    homeRow, goalRow, moveAction, wallAction, isMove, actionCell, actionWall, actionStr, cellStr,
+  };
+})();
+if (typeof module !== "undefined") module.exports = Quanridor;
+
+</script>
+<script>
+(() => {
+  "use strict";
+  const Q = Quanridor;
+  const { Game, H, V, isMove, actionWall, actionStr, moveAction, wallAction, homeRow, COLS } = Q;
+  const M = 36, C = 62, G = 14, STEP = C + G, SIZE = 2 * M + 9 * C + 8 * G;
+  const NS = "http://www.w3.org/2000/svg";
+  const $ = (id) => document.getElementById(id);
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ------------------------------------------------------------- settings
+  const DEFAULTS = { opponent: "medium", seat: 1, fog: true, chooseStart: true, reveal: false };
+  const settings = (() => {
+    try {
+      const raw = localStorage.getItem("quanridor-settings");
+      if (raw) return Object.assign({}, DEFAULTS, JSON.parse(raw));
+    } catch (e) { /* storage unavailable */ }
+    return Object.assign({}, DEFAULTS);
+  })();
+  const saveSettings = () => {
+    try { localStorage.setItem("quanridor-settings", JSON.stringify(settings)); } catch (e) { /* ignore */ }
+  };
+
+  // ------------------------------------------------------------- state
+  let game, bot = null, botPlayer = -1, opponent = "medium", humanSeat = 0;
+  let mode = "move", orient = H, flipped = false;
+  let hoverCell = -1, hoverWall = null, pendingWall = null;
+  let botTimer = null, resultTimer = null, handoffFor = -1, flash = "", flashTimer = null;
+  let cursor = { sc: 4, sr: 8, i: 4, j: 4 }, cursorOn = false;
+  let shownWalls = new Set();
+  const pawnShown = [false, false];
+  let down = null;
+
+  const local = () => opponent === "local";
+  const fogActive = () => game.rules.fog_of_war && !settings.reveal;
+  const isHuman = (p) => local() || p === humanSeat;
+  const humanTurn = () => !game.over && handoffFor < 0 && isHuman(game.current) && botTimer === null;
+  const name = (p) => (local() ? `Player ${p + 1}` : p === humanSeat ? "You" : "Bot");
+  const botLabel = { easy: "Easy bot", medium: "Medium bot", hard: "Hard bot" };
+
+  function viewer() {
+    if (game.over || !fogActive()) return null;
+    return local() ? game.current : humanSeat;
+  }
+  function orientation() {
+    if (local()) return fogActive() ? game.current : 0;
+    return humanSeat;
+  }
+
+  // ------------------------------------------------------------- geometry
+  const sxOf = (x) => (flipped ? 8 - x : x);
+  const syOf = (y) => (flipped ? y : 8 - y);
+  const cellTopLeft = (i) => [M + sxOf(i % 9) * STEP, M + syOf((i / 9) | 0) * STEP];
+  const cellCenter = (i) => { const [x, y] = cellTopLeft(i); return [x + C / 2, y + C / 2]; };
+  function screenToCell(sc, sr) {
+    if (sc < 0 || sc > 8 || sr < 0 || sr > 8) return -1;
+    const x = flipped ? 8 - sc : sc, y = flipped ? sr : 8 - sr;
+    return y * 9 + x;
+  }
+  function screenToWall(i, j) {
+    const cx = flipped ? 8 - i : i - 1, cy = flipped ? j - 1 : 8 - j;
+    return [orient, cx, cy];
+  }
+  function pointToCell(px, py) {
+    const sc = Math.floor((px - M + G / 2) / STEP), sr = Math.floor((py - M + G / 2) / STEP);
+    return screenToCell(sc, sr);
+  }
+  function pointToWall(px, py) {
+    const clamp = (v) => Math.max(1, Math.min(8, v));
+    const i = clamp(Math.round((px - M + G / 2) / STEP)), j = clamp(Math.round((py - M + G / 2) / STEP));
+    return screenToWall(i, j);
+  }
+  function wallRect(o, cx, cy) {
+    const c0 = Math.min(sxOf(cx), sxOf(cx + 1)), r0 = Math.min(syOf(cy), syOf(cy + 1));
+    if (o === H) return { x: M + c0 * STEP + 2, y: M + (r0 + 1) * STEP - G + 1, w: 2 * C + G - 4, h: G - 2 };
+    return { x: M + (c0 + 1) * STEP - G + 1, y: M + r0 * STEP + 2, w: G - 2, h: 2 * C + G - 4 };
+  }
+
+  // ------------------------------------------------------------- svg setup
+  const svg = $("board");
+  svg.setAttribute("viewBox", `0 0 ${SIZE} ${SIZE}`);
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const inner = { x: M - 9, y: M - 9, w: SIZE - 2 * M + 18 };
+  let clipRects = "";
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    clipRects += `<rect x="${M + c * STEP}" y="${M + r * STEP}" width="${C}" height="${C}" rx="6"/>`;
+  }
+  el("defs", {}, svg).innerHTML = `
+    <filter id="mist" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.011 0.019" numOctaves="3" seed="8" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="34" xChannelSelector="R" yChannelSelector="G" result="wisp"/>
+      <feGaussianBlur in="wisp" stdDeviation="4.5"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.005 0.19" numOctaves="2" seed="5"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.22  0 0 0 0 0.12  0 0 0 0 0.04  1.25 0 0 0 -0.5"/>
+    </filter>
+    <clipPath id="cellclip">${clipRects}</clipPath>
+    <clipPath id="innerclip"><rect x="${inner.x}" y="${inner.y}" width="${inner.w}" height="${inner.w}" rx="10"/></clipPath>`;
+  el("rect", { x: 0, y: 0, width: SIZE, height: SIZE, rx: 22, class: "frame" }, svg);
+  el("rect", { x: inner.x, y: inner.y, width: inner.w, height: inner.w, rx: 10, class: "groove" }, svg);
+  const goalTop = el("rect", { x: inner.x + 10, y: inner.y - 6, width: inner.w - 20, height: 3, rx: 1.5, class: "goal" }, svg);
+  const goalBottom = el("rect", { x: inner.x + 10, y: inner.y + inner.w + 3, width: inner.w - 20, height: 3, rx: 1.5, class: "goal" }, svg);
+  const cellsG = el("g", {}, svg);
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    el("rect", { x: M + c * STEP, y: M + r * STEP, width: C, height: C, rx: 6, class: "cell" }, cellsG);
+  }
+  el("rect", { x: M, y: M, width: SIZE - 2 * M, height: SIZE - 2 * M, filter: "url(#grain)", "clip-path": "url(#cellclip)", class: "grain" }, svg);
+  const fogG = el("g", { class: "fog", filter: "url(#mist)", "clip-path": "url(#innerclip)" }, svg);
+  const fogRects = [];
+  for (let i = 0; i < 81; i++) fogRects.push(el("rect", { width: STEP + 10, height: STEP + 10, rx: 3 }, fogG));
+  const wallsG = el("g", {}, svg);
+  const hintsG = el("g", {}, svg);
+  const ghostPawn = el("circle", { r: 23, class: "ghost-pawn", visibility: "hidden" }, svg);
+  const ghost = el("rect", { rx: 3, class: "ghost", visibility: "hidden" }, svg);
+  const pawnEls = [0, 1].map((p) => {
+    const g = el("g", { class: `pawn p${p}` }, svg);
+    g.style.visibility = "hidden";
+    el("circle", { r: 24, cy: 3, class: "pawn-shadow" }, g);
+    el("circle", { r: 23, class: "pawn-body" }, g);
+    el("circle", { r: 8, cx: -7, cy: -8, class: "pawn-shine" }, g);
+    return g;
+  });
+  const cursorEl = el("rect", { rx: 9, class: "kbd-cursor", visibility: "hidden" }, svg);
+  const labelsG = el("g", { class: "labels", "aria-hidden": "true" }, svg);
+
+  // ------------------------------------------------------------- rendering
+  function render() {
+    flipped = orientation() === 1;
+    const vp = viewer(), hideAll = handoffFor >= 0;
+
+    // Each colored edge marks the side that player is racing to.
+    goalTop.setAttribute("class", `goal p${flipped ? 1 : 0}`);
+    goalBottom.setAttribute("class", `goal p${flipped ? 0 : 1}`);
+
+    for (let i = 0; i < 81; i++) {
+      const [x, y] = cellTopLeft(i), f = fogRects[i];
+      f.setAttribute("x", x - G / 2 - 5);
+      f.setAttribute("y", y - G / 2 - 5);
+      f.classList.toggle("on", hideAll || (vp !== null && !game.isVisible(vp, i)));
+    }
+
+    wallsG.textContent = "";
+    const nowWalls = new Set();
+    for (let s = 0; s < 64; s++) {
+      if (!game.slots[s]) continue;
+      const o = game.slots[s] - 1, cx = s % 8, cy = (s / 8) | 0, key = `${o}:${s}`;
+      nowWalls.add(key);
+      const r = wallRect(o, cx, cy);
+      el("rect", {
+        x: r.x, y: r.y, width: r.w, height: r.h, rx: 3,
+        class: shownWalls.has(key) || reducedMotion ? "wall" : "wall new",
+      }, wallsG);
+      if (game.owner[s] >= 0) {
+        el("circle", { cx: r.x + r.w / 2, cy: r.y + r.h / 2, r: 3.2, class: `wall-owner p${game.owner[s]}` }, wallsG);
+      }
+    }
+    shownWalls = nowWalls;
+
+    for (const p of [0, 1]) {
+      const pos = game.pos[p], g = pawnEls[p];
+      const show = !hideAll && pos >= 0 && (vp === null || p === vp || game.isVisible(vp, pos));
+      if (show) {
+        if (!pawnShown[p]) { g.classList.add("no-anim"); }
+        const [x, y] = cellCenter(pos);
+        g.style.transform = `translate(${x}px, ${y}px)`;
+        if (!pawnShown[p]) { void g.getBoundingClientRect(); requestAnimationFrame(() => g.classList.remove("no-anim")); }
+      }
+      g.style.visibility = show ? "visible" : "hidden";
+      pawnShown[p] = show;
+    }
+
+    labelsG.textContent = "";
+    for (let s = 0; s < 9; s++) {
+      const colX = M + s * STEP + C / 2, rowY = M + s * STEP + C / 2 + 5;
+      el("text", { x: colX, y: SIZE - 8 }, labelsG).textContent = COLS[flipped ? 8 - s : s];
+      el("text", { x: M / 2, y: rowY }, labelsG).textContent = String(flipped ? s + 1 : 9 - s);
+    }
+
+    renderOverlay();
+    renderPanel();
+  }
+
+  function moveTargets() {
+    if (game.phase === "setup") return Array.from({ length: 9 }, (_, x) => moveAction(x, homeRow(game.current)));
+    return game.pawnMoves();
+  }
+
+  function renderOverlay() {
+    hintsG.textContent = "";
+    ghostPawn.setAttribute("visibility", "hidden");
+    ghost.setAttribute("visibility", "hidden");
+    cursorEl.setAttribute("visibility", "hidden");
+    const active = humanTurn(), p = game.current;
+    const wallMode = mode === "wall" && game.phase === "play";
+
+    if (active && !wallMode) {
+      const targets = moveTargets();
+      for (const t of targets) {
+        const [x, y] = cellCenter(t);
+        el("circle", { cx: x, cy: y, r: 9, class: `hint p${p}` }, hintsG);
+      }
+      if (hoverCell >= 0 && targets.includes(hoverCell)) {
+        const [x, y] = cellCenter(hoverCell);
+        ghostPawn.setAttribute("cx", x);
+        ghostPawn.setAttribute("cy", y);
+        ghostPawn.setAttribute("class", `ghost-pawn p${p}`);
+        ghostPawn.setAttribute("visibility", "visible");
+      }
+    }
+    const w = pendingWall || hoverWall;
+    if (active && wallMode && w) {
+      const [o, cx, cy] = w, r = wallRect(o, cx, cy);
+      ghost.setAttribute("x", r.x); ghost.setAttribute("y", r.y);
+      ghost.setAttribute("width", r.w); ghost.setAttribute("height", r.h);
+      ghost.setAttribute("class", `ghost ${game.wallLegal(o, cx, cy) ? "ok" : "bad"}`);
+      ghost.setAttribute("visibility", "visible");
+    }
+    if (cursorOn && document.activeElement === svg) {
+      if (wallMode) {
+        const x = M + cursor.i * STEP - G / 2, y = M + cursor.j * STEP - G / 2;
+        cursorEl.setAttribute("x", x - 12); cursorEl.setAttribute("y", y - 12);
+        cursorEl.setAttribute("width", 24); cursorEl.setAttribute("height", 24);
+      } else {
+        cursorEl.setAttribute("x", M + cursor.sc * STEP - 4); cursorEl.setAttribute("y", M + cursor.sr * STEP - 4);
+        cursorEl.setAttribute("width", C + 8); cursorEl.setAttribute("height", C + 8);
+      }
+      cursorEl.setAttribute("visibility", "visible");
+    }
+    svg.style.cursor = active && (wallMode || (hoverCell >= 0 && moveTargets().includes(hoverCell))) ? "pointer" : "default";
+    $("touch-hint").hidden = !(pendingWall && active && wallMode);
+  }
+
+  function statusText() {
+    if (game.over) {
+      const [title, body] = resultText();
+      return [title, body];
+    }
+    if (handoffFor >= 0) return [`Pass to Player ${handoffFor + 1}`, ""];
+    const p = game.current;
+    if (!isHuman(p)) {
+      return [game.phase === "setup" ? "The bot is choosing a start square…" : "The bot is thinking…", ""];
+    }
+    if (game.phase === "setup") {
+      return [local() ? `Player ${p + 1}: choose a start square` : "Choose your start square",
+        game.rules.fog_of_war ? "Pick any square on your back row. Your opponent won’t see it." : "Pick any square on your back row."];
+    }
+    let sub = mode === "wall" ? "Point between squares to place a wall. R rotates it." : "Move your pawn to a marked square, or switch to Wall.";
+    if (game.pending !== null) sub = `${name(0)} reached the far side. Reach it on this move to draw.`;
+    return [local() ? `Player ${p + 1}’s move` : "Your move", sub];
+  }
+
+  function resultText() {
+    const w = game.winner, setup = game.rules.choose_start ? 2 : 0;
+    if (w === null) {
+      return ["Draw", game.endReason === "both_reached"
+        ? "Both pawns reached the far side."
+        : `${game.rules.max_turns} turns passed without a winner.`];
+    }
+    const turns = game.actors.slice(setup).filter((p) => p === w).length;
+    if (local()) return [`Player ${w + 1} wins`, `Player ${w + 1} reached the far side in ${turns} turns.`];
+    return w === humanSeat
+      ? ["You win", `You reached the far side in ${turns} turns.`]
+      : ["The bot wins", `It reached the far side in ${turns} turns.`];
+  }
+
+  function renderPanel() {
+    const [main, sub] = statusText();
+    $("status-main").textContent = main;
+    const subEl = $("status-sub");
+    subEl.textContent = flash || sub;
+    subEl.classList.toggle("flash", !!flash);
+
+    const players = $("players");
+    players.textContent = "";
+    for (const p of [0, 1]) {
+      const row = document.createElement("div");
+      row.className = "player" + (!game.over && game.current === p ? " active" : "");
+      const who = local() ? `Player ${p + 1}` : p === humanSeat ? "You" : botLabel[opponent];
+      const order = p === 0 ? "Goes first" : "Goes second";
+      const left = game.wallsLeft[p];
+      let pips = "";
+      for (let k = 0; k < game.rules.walls_per_player; k++) pips += `<span class="pip${k >= left ? " used" : ""}"></span>`;
+      row.innerHTML = `<span class="swatch p${p}"></span>
+        <span><span class="player-name"></span><br><span class="player-meta">${order}, ${left} wall${left === 1 ? "" : "s"} left</span></span>
+        <span class="pips" aria-hidden="true">${pips}</span>`;
+      row.querySelector(".player-name").textContent = who;
+      players.appendChild(row);
+    }
+
+    const canWall = humanTurn() && game.phase === "play" && game.wallsLeft[game.current] > 0;
+    if (mode === "wall" && !canWall && humanTurn()) mode = "move";
+    $("mode-move").setAttribute("aria-pressed", String(mode === "move"));
+    $("mode-wall").setAttribute("aria-pressed", String(mode === "wall"));
+    $("mode-wall").disabled = !canWall;
+    $("rotate").disabled = mode !== "wall" || !canWall;
+    const icon = $("rot-icon");
+    icon.style.width = orient === H ? "14px" : "3px";
+    icon.style.height = orient === H ? "3px" : "14px";
+    $("rotate").setAttribute("aria-label", `Rotate wall, now ${orient === H ? "horizontal" : "vertical"}`);
+    $("undo").disabled = !canUndo();
+
+    const log = $("log");
+    log.textContent = "";
+    for (const e of logEntries()) {
+      const li = document.createElement("li");
+      li.className = `p${e.p}`;
+      li.textContent = e.text;
+      log.appendChild(li);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function logEntries() {
+    const out = [], g = new Game(game.rules);
+    const revealAll = game.over || !fogActive();
+    for (const a of game.history) {
+      const p = g.current, setup = g.phase === "setup";
+      g.step(a, false);
+      const who = name(p);
+      let text;
+      if (setup) {
+        text = revealAll || (!local() && p === humanSeat) ? `${who} started on ${actionStr(a)}` : `${who} chose a start square`;
+      } else if (!isMove(a)) {
+        text = `${who} placed a wall at ${actionStr(a)}`;
+      } else {
+        const seen = revealAll || (!local() && (p === humanSeat || g.isVisible(humanSeat, a)));
+        text = seen ? `${who} moved to ${actionStr(a)}` : `${who} moved`;
+      }
+      out.push({ p, text });
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------- actions
+  function setFlash(msg) {
+    flash = msg;
+    clearTimeout(flashTimer);
+    if (msg) flashTimer = setTimeout(() => { flash = ""; renderPanel(); }, 2600);
+    renderPanel();
+  }
+
+  function wallProblem(o, cx, cy) {
+    if (game.wallsLeft[game.current] <= 0) return "No walls left. Move your pawn instead.";
+    if (!game.slotFree(o, cx, cy)) return "That wall would overlap or cross another wall.";
+    return "That wall would leave a pawn with no way through.";
+  }
+
+  function act(a) {
+    pendingWall = null;
+    hoverWall = null;
+    hoverCell = -1;
+    flash = "";
+    game.step(a);
+    mode = "move";
+    afterAction();
+  }
+
+  function afterAction() {
+    if (game.over) {
+      render();
+      clearTimeout(resultTimer);
+      resultTimer = setTimeout(showResult, reducedMotion ? 0 : 850);
+    } else if (local() && fogActive()) {
+      handoffFor = game.current;
+      render();
+      showHandoff();
+    } else {
+      render();
+      scheduleBot();
+    }
+  }
+
+  function scheduleBot() {
+    if (!bot || game.over || game.current !== botPlayer || botTimer !== null) return;
+    botTimer = setTimeout(() => {
+      const a = bot.act(game.observation(botPlayer));
+      botTimer = null;
+      game.step(a);
+      afterAction();
+    }, game.phase === "setup" ? 350 : 480);
+    renderPanel();
+    renderOverlay();
+  }
+
+  function tryCell(i) {
+    if (!humanTurn() || i < 0) return;
+    if (moveTargets().includes(i)) act(i);
+    else setFlash(game.phase === "setup" ? "Choose a square on your back row." : "Your pawn can’t move there.");
+  }
+
+  function tryWall(w, confirmNow) {
+    if (!humanTurn()) return;
+    const same = pendingWall && pendingWall.join() === w.join();
+    if (!confirmNow && !same) { pendingWall = w; renderOverlay(); return; }
+    const [o, cx, cy] = w;
+    if (game.wallLegal(o, cx, cy)) act(wallAction(o, cx, cy));
+    else { pendingWall = null; setFlash(wallProblem(o, cx, cy)); renderOverlay(); }
+  }
+
+  function setMode(m) {
+    if (m === "wall") {
+      if (game.phase !== "play") return setFlash("Choose your start square first.");
+      if (humanTurn() && game.wallsLeft[game.current] <= 0) return setFlash("No walls left. Move your pawn instead.");
+    }
+    mode = m;
+    pendingWall = null;
+    if (cursorOn) syncCursorHover();
+    renderOverlay();
+    renderPanel();
+  }
+
+  function rotate() {
+    if (mode !== "wall") setMode("wall");
+    if (mode !== "wall") return;
+    orient = orient === H ? V : H;
+    if (pendingWall) pendingWall = [orient, pendingWall[1], pendingWall[2]];
+    if (hoverWall) hoverWall = [orient, hoverWall[1], hoverWall[2]];
+    renderOverlay();
+    renderPanel();
+  }
+
+  function canUndo() {
+    if (game.over && local()) return game.history.length > 0;
+    return game.actors.some((p) => isHuman(p));
+  }
+
+  function undo() {
+    if (!canUndo()) return;
+    clearTimeout(botTimer); botTimer = null;
+    clearTimeout(resultTimer);
+    closeResult();
+    let cut = game.history.length - 1;
+    if (!local()) cut = game.actors.lastIndexOf(humanSeat);
+    if (cut < 0) return;
+    game = Game.replay(game.history.slice(0, cut), game.rules);
+    if (bot) bot.reset(botPlayer);
+    mode = "move"; pendingWall = null; flash = "";
+    if (local() && fogActive()) { handoffFor = game.current; render(); showHandoff(); }
+    else { handoffFor = -1; render(); scheduleBot(); }
+  }
+
+  function newGame() {
+    clearTimeout(botTimer); botTimer = null;
+    clearTimeout(resultTimer);
+    closeResult();
+    $("handoff").hidden = true;
+    handoffFor = -1;
+    opponent = settings.opponent;
+    humanSeat = local() ? 0 : settings.seat - 1;
+    game = new Game({ fog_of_war: settings.fog, choose_start: settings.chooseStart });
+    bot = null; botPlayer = -1;
+    if (!local()) {
+      botPlayer = 1 - humanSeat;
+      bot = opponent === "easy" ? new Q.RandomAgent(undefined, 0.2)
+        : opponent === "hard" ? new Q.MinimaxAgent(2) : new Q.GreedyAgent();
+      bot.reset(botPlayer);
+    }
+    mode = "move"; pendingWall = null; hoverWall = null; hoverCell = -1; flash = "";
+    shownWalls = new Set();
+    pawnShown[0] = pawnShown[1] = false;
+    cursor = { sc: 4, sr: 8, i: 4, j: 4 };
+    render();
+    scheduleBot();
+  }
+
+  // ------------------------------------------------------------- overlays
+  function showHandoff() {
+    $("handoff-title").textContent = `Player ${handoffFor + 1}’s turn`;
+    $("handoff-text").textContent = `Pass the device to Player ${handoffFor + 1}. The board stays hidden until they’re ready.`;
+    $("handoff-go").textContent = `Show Player ${handoffFor + 1}’s view`;
+    $("handoff").hidden = false;
+    $("handoff-go").focus();
+  }
+  $("handoff-go").addEventListener("click", () => {
+    $("handoff").hidden = true;
+    handoffFor = -1;
+    render();
+    svg.focus({ preventScroll: true });
+  });
+
+  const dialog = $("result");
+  function showResult() {
+    const [title, body] = resultText();
+    $("result-title").textContent = title;
+    $("result-body").textContent = body;
+    if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); }
+    else dialog.setAttribute("open", "");
+  }
+  function closeResult() {
+    if (dialog.open) { if (typeof dialog.close === "function") dialog.close(); else dialog.removeAttribute("open"); }
+  }
+  $("result-again").addEventListener("click", newGame);
+  $("result-close").addEventListener("click", closeResult);
+
+  // ------------------------------------------------------------- input
+  function toBoard(e) {
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    return [p.x, p.y];
+  }
+
+  svg.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const [px, py] = toBoard(e);
+    cursorOn = false;
+    hoverCell = pointToCell(px, py);
+    hoverWall = mode === "wall" ? pointToWall(px, py) : null;
+    renderOverlay();
+  });
+  svg.addEventListener("pointerleave", () => { hoverCell = -1; hoverWall = null; renderOverlay(); });
+  svg.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    down = { id: e.pointerId, type: e.pointerType, x: e.clientX, y: e.clientY };
+  });
+  svg.addEventListener("pointerup", (e) => {
+    if (!down || down.id !== e.pointerId) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12, type = down.type;
+    down = null;
+    if (moved) return;
+    cursorOn = false;
+    const [px, py] = toBoard(e);
+    if (mode === "wall" && game.phase === "play") tryWall(pointToWall(px, py), type === "mouse");
+    else tryCell(pointToCell(px, py));
+  });
+  svg.addEventListener("contextmenu", (e) => { e.preventDefault(); rotate(); });
+
+  function syncCursorHover() {
+    if (mode === "wall" && game.phase === "play") { hoverWall = screenToWall(cursor.i, cursor.j); hoverCell = -1; }
+    else { hoverCell = screenToCell(cursor.sc, cursor.sr); hoverWall = null; }
+  }
+  svg.addEventListener("keydown", (e) => {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const wallMode = mode === "wall" && game.phase === "play";
+    if (d) {
+      e.preventDefault();
+      if (!cursorOn) {
+        cursorOn = true;
+        const me = game.pos[game.current];
+        if (me >= 0 && !wallMode) { cursor.sc = sxOf(me % 9); cursor.sr = syOf((me / 9) | 0); }
+      } else if (wallMode) {
+        cursor.i = Math.max(1, Math.min(8, cursor.i + d[0]));
+        cursor.j = Math.max(1, Math.min(8, cursor.j + d[1]));
+      } else {
+        cursor.sc = Math.max(0, Math.min(8, cursor.sc + d[0]));
+        cursor.sr = Math.max(0, Math.min(8, cursor.sr + d[1]));
+      }
+      syncCursorHover();
+      renderOverlay();
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (!cursorOn) { cursorOn = true; syncCursorHover(); renderOverlay(); return; }
+      if (wallMode) tryWall(screenToWall(cursor.i, cursor.j), true);
+      else tryCell(screenToCell(cursor.sc, cursor.sr));
+    }
+  });
+  svg.addEventListener("blur", () => { cursorOn = false; renderOverlay(); });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("select, input, textarea")) return;
+    if (dialog.open || !$("handoff").hidden) return;
+    const k = e.key.toLowerCase();
+    if (k === "m") setMode("move");
+    else if (k === "w") setMode("wall");
+    else if (k === "r") rotate();
+    else if (k === "u") undo();
+    else return;
+    e.preventDefault();
+  });
+
+  $("mode-move").addEventListener("click", () => setMode("move"));
+  $("mode-wall").addEventListener("click", () => setMode("wall"));
+  $("rotate").addEventListener("click", rotate);
+  $("undo").addEventListener("click", undo);
+  $("new-game").addEventListener("click", newGame);
+  $("apply").addEventListener("click", () => { newGame(); $("settings").open = false; });
+
+  // settings controls
+  const optOpp = $("opt-opponent"), optFog = $("opt-fog"), optStart = $("opt-start"), optReveal = $("opt-reveal");
+  const seatRadios = document.querySelectorAll('input[name="seat"]');
+  function syncSettingsUI() {
+    optOpp.value = settings.opponent;
+    optFog.checked = settings.fog;
+    optStart.checked = settings.chooseStart;
+    optReveal.checked = settings.reveal;
+    seatRadios.forEach((r) => { r.checked = Number(r.value) === settings.seat; });
+    $("seat-field").disabled = settings.opponent === "local";
+  }
+  optOpp.addEventListener("change", () => { settings.opponent = optOpp.value; saveSettings(); syncSettingsUI(); });
+  optFog.addEventListener("change", () => { settings.fog = optFog.checked; saveSettings(); });
+  optStart.addEventListener("change", () => { settings.chooseStart = optStart.checked; saveSettings(); });
+  optReveal.addEventListener("change", () => {
+    settings.reveal = optReveal.checked;
+    saveSettings();
+    if (local() && handoffFor >= 0 && !fogActive()) { $("handoff").hidden = true; handoffFor = -1; }
+    render();
+  });
+  seatRadios.forEach((r) => r.addEventListener("change", () => { settings.seat = Number(r.value); saveSettings(); }));
+
+  syncSettingsUI();
+  newGame();
+})();
+</script>
+</body>
+</html>
