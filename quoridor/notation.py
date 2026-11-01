@@ -13,7 +13,7 @@ from .engine import (
     H, N, V, WN, Cell, action_cell, action_wall, is_move_action, move_action, wall_action,
 )
 
-COLS = "abcdefghi"
+COLS = "abcdefghijklmnopqrstuvwxyz" #Added all alphabet for potential expansion
 
 
 def cell_to_str(cell: Cell) -> str:

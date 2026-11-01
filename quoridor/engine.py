@@ -68,7 +68,7 @@ class RuleConfig:
 
     walls_per_player: int = 10          # The number of walls available per player - Default: 10
     choose_start: bool = False          # Players can pick the starting cell on their home row - Default: False
-    default_start_col: int = 4          # Default starting column - Set to 4 (Center Square of Home Row) - If choose_start is True, agent can pick start
+    default_start_col: Optional[int] = None  # Manual default starting column - None - center of home row (9 x 9) -  N // 2 (4 for 9, 5 for 10, 5 for 11) - If choose_start is True, agent can pick start
     fog_of_war: bool = False             # Extended Implementation - Fog of War (FOW) - Default: False
     home_visibility: int = 1             # FOW - initial visibility of agent's 4 home rows
     middle_visibility: int = 0           # FOW - initial visibility of the middle row
@@ -220,6 +220,8 @@ class GameState:
             self.phase = SETUP
         else:
             c = self.rules.default_start_col
+            if c is None:
+                c = N // 2
             self.pos = [(c, home_row(0)), (c, home_row(1))]
             self.phase = PLAY
 
