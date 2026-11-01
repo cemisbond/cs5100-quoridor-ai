@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Quanridor</title>
+<title>quoridor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap" rel="stylesheet">
@@ -210,7 +210,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 <body>
 <div class="app">
   <header class="top">
-    <h1>Quanridor</h1>
+    <h1>quoridor</h1>
     <p class="tagline">Race your pawn to the far side of the board. Fog hides most of what your opponent does, so every wall is a guess.</p>
   </header>
 
@@ -282,7 +282,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
           <li>The colored line at each edge marks the side that player is racing to.</li>
           <li>To place a wall, choose Wall, point between squares, and click. Press R or right-click to rotate. On a touchscreen, tap once to preview and again to place.</li>
         </ul>
-        <p class="note">These rules match the Python port, whose fog rules are a reconstruction of the original Quanridor.</p>
+        <p class="note">These rules match the Python port, whose fog rules are a reconstruction of the original quoridor.</p>
       </details>
     </aside>
   </main>
@@ -306,9 +306,9 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 </dialog>
 
 <script>
-/* Quanridor rules engine and bots: a browser port of the Python package (quanridor-py).
+/* quoridor rules engine and bots: a browser port of the Python package (quoridor-py).
    Same coordinates, rules defaults and 209-action encoding as engine.py. */
-const Quanridor = (() => {
+const quoridor = (() => {
   "use strict";
   const N = 9, WN = 8, NUM_CELLS = 81, NUM_SLOTS = 64, H = 0, V = 1;
   const HOFF = 81, VOFF = 145, NUM_ACTIONS = 209, UNREACH = 999;
@@ -864,13 +864,13 @@ const Quanridor = (() => {
     homeRow, goalRow, moveAction, wallAction, isMove, actionCell, actionWall, actionStr, cellStr,
   };
 })();
-if (typeof module !== "undefined") module.exports = Quanridor;
+if (typeof module !== "undefined") module.exports = quoridor;
 
 </script>
 <script>
 (() => {
   "use strict";
-  const Q = Quanridor;
+  const Q = quoridor;
   const { Game, H, V, isMove, actionWall, actionStr, moveAction, wallAction, homeRow, COLS } = Q;
   const M = 36, C = 62, G = 14, STEP = C + G, SIZE = 2 * M + 9 * C + 8 * G;
   const NS = "http://www.w3.org/2000/svg";
@@ -881,13 +881,13 @@ if (typeof module !== "undefined") module.exports = Quanridor;
   const DEFAULTS = { opponent: "medium", seat: 1, fog: true, chooseStart: true, reveal: false };
   const settings = (() => {
     try {
-      const raw = localStorage.getItem("quanridor-settings");
+      const raw = localStorage.getItem("quoridor-settings");
       if (raw) return Object.assign({}, DEFAULTS, JSON.parse(raw));
     } catch (e) { /* storage unavailable */ }
     return Object.assign({}, DEFAULTS);
   })();
   const saveSettings = () => {
-    try { localStorage.setItem("quanridor-settings", JSON.stringify(settings)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem("quoridor-settings", JSON.stringify(settings)); } catch (e) { /* ignore */ }
   };
 
   // ------------------------------------------------------------- state

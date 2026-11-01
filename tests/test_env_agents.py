@@ -5,12 +5,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from quanridor import (  # noqa: E402
-    GameState, GreedyAgent, MinimaxAgent, QuanridorEnv, RandomAgent, RuleConfig,
+from quoridor import (  # noqa: E402
+    GameState, GreedyAgent, MinimaxAgent, QuoridorEnv, RandomAgent, RuleConfig,
     SingleAgentEnv, move_action, observation_planes,
 )
-from quanridor.agents import legal_from_mask  # noqa: E402
-from quanridor.env import NUM_PLANES  # noqa: E402
+from quoridor.agents import legal_from_mask  # noqa: E402
+from quoridor.env import NUM_PLANES  # noqa: E402
 
 
 def play(agents, rules=None):
@@ -23,7 +23,7 @@ def play(agents, rules=None):
 
 
 def test_env_selfplay_loop_and_zero_sum_rewards():
-    env = QuanridorEnv()
+    env = QuoridorEnv()
     agent = RandomAgent(seed=1)
     for _ in range(5):
         obs, info = env.reset()
@@ -36,7 +36,7 @@ def test_env_selfplay_loop_and_zero_sum_rewards():
 
 
 def test_canonical_view_mirrors_player_1():
-    env = QuanridorEnv(RuleConfig(choose_start=False), canonical=True)
+    env = QuoridorEnv(RuleConfig(choose_start=False), canonical=True)
     env.reset()
     env.step(move_action(4, 1))                 # player 0 moves up (absolute)
     obs = env.observe(1)

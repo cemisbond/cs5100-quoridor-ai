@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "quanridor-py"
+name = "quoridor-py"
 version = "0.1.0"
-description = "Python port of the Quanridor rules (Quoridor with fog of war) for AI agent development"
+description = "Python port of the Quoridor rules (Quoridor with fog of war) for AI agent development"
 readme = "README.md"
 requires-python = ">=3.8"
 dependencies = []
@@ -15,7 +15,7 @@ numpy = ["numpy"]
 dev = ["pytest", "numpy"]
 
 [project.scripts]
-quanridor = "quanridor.__main__:main"
+quoridor = "quoridor.__main__:main"
 
 [tool.setuptools]
-packages = ["quanridor"]
+packages = ["quoridor"]

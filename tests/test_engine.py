@@ -6,12 +6,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from quanridor.engine import (  # noqa: E402
+from quoridor.engine import (  # noqa: E402
     H, NUM_ACTIONS, PLAY, V, WN, GameState, IllegalActionError, RuleConfig,
     action_cell, cell_index, flip_action, is_move_action, is_wall_action,
     move_action, wall_action,
 )
-from quanridor.notation import action_to_str, str_to_action  # noqa: E402
+from quoridor.notation import action_to_str, str_to_action  # noqa: E402
 
 
 def raises(exc_type, fn, *args):

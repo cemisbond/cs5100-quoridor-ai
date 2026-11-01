@@ -1,5 +1,5 @@
 """
-Quanridor rules engine: Quoridor (9x9, two players) with fog of war.
+quoridor rules engine: Quoridor (9x9, two players) with fog of war.
 
 Pure Python, no dependencies, deterministic, and cheap to copy, so it can
 be used directly inside search algorithms and RL environments.

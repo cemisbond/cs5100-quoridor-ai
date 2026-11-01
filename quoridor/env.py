@@ -1,7 +1,7 @@
 """
 Environment wrappers for agent development.
 
-QuanridorEnv     two-player, turn-based, Gymnasium-style signatures; good for self-play.
+QuoridorEnv     two-player, turn-based, Gymnasium-style signatures; good for self-play.
 SingleAgentEnv   one learning agent against a fixed opponent policy.
 
 Both follow reset() -> (obs, info) and step(a) -> (obs, reward, terminated,
@@ -80,7 +80,7 @@ def observation_planes(obs: Dict):
         return planes
 
 
-class QuanridorEnv:
+class QuoridorEnv:
     """Two-player environment. step() acts for whoever is to move."""
 
     metadata = {"render_modes": ["ansi"]}
@@ -142,7 +142,7 @@ class SingleAgentEnv:
 
     def __init__(self, opponent, agent_player: int = 0,
                  rules: Optional[RuleConfig] = None, canonical: bool = False):
-        self.env = QuanridorEnv(rules, canonical=canonical)
+        self.env = QuoridorEnv(rules, canonical=canonical)
         self.opponent = opponent
         self.agent_player = agent_player
 

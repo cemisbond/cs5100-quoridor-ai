@@ -1,7 +1,7 @@
-# quanridor-py
+# quoridor-py
 
 A dependency-free Python port of the rules of
-[Quanridor](https://github.com/marcpinet/quanridor) (Quoridor with fog of war),
+[quoridor](https://github.com/marcpinet/quoridor) (Quoridor with fog of war),
 built for AI agent development: fast copyable state, a fixed action space with
 masks, fog-filtered observations, self-play environments, and baseline bots.
 
@@ -15,15 +15,15 @@ masks, fog-filtered observations, self-play environments, and baseline bots.
 
 ```bash
 pip install -e .            # or just run from this folder; no dependencies
-python -m quanridor         # play against the greedy bot in the terminal
-python -m quanridor --selfplay minimax greedy --games 20
+python -m quoridor         # play against the greedy bot in the terminal
+python -m quoridor --selfplay minimax greedy --games 20
 python tests/test_engine.py && python tests/test_env_agents.py   # or: pytest
 ```
 
 ```python
-from quanridor import QuanridorEnv, RandomAgent, MinimaxAgent, SingleAgentEnv
+from quoridor import QuoridorEnv, RandomAgent, MinimaxAgent, SingleAgentEnv
 
-env = QuanridorEnv(canonical=True)          # self-play, player-relative view
+env = QuoridorEnv(canonical=True)          # self-play, player-relative view
 obs, info = env.reset()
 obs, reward, terminated, truncated, info = env.step(env.legal_actions()[0])
 
@@ -45,13 +45,13 @@ mask = obs["action_mask"]                   # 209 booleans
 ## Modules
 
 - `engine.py`: rules, `GameState`, `RuleConfig`, fog of war, serialization
-- `env.py`: `QuanridorEnv`, `SingleAgentEnv`, `canonicalize_observation`, `observation_planes`
+- `env.py`: `QuoridorEnv`, `SingleAgentEnv`, `canonicalize_observation`, `observation_planes`
 - `agents.py`: `RandomAgent`, `GreedyAgent`, `MinimaxAgent`
 - `notation.py`: `e2` / `e3h` notation, JS interop helpers to adjust
 - `render.py`: ASCII board, optionally through one player's fog
 
 ## Browser version
 
-`web/quanridor.html` is a self-contained page (no install) with the same rules,
+`web/quoridor.html` is a self-contained page (no install) with the same rules,
 coordinates and bots, ported to JavaScript and checked ply by ply against this
 package. Open it in any browser to play against the bots or a second person.

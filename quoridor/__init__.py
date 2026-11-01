@@ -1,4 +1,4 @@
-"""Quanridor: a Python port of the Quanridor rules (Quoridor with fog of war) for agent development."""
+"""Quoridor AI: A Comparative Analysis of Artificial Intelligence Algorithms in the Game of Quoridor"""
 
 from .engine import (
     H, N, NUM_ACTIONS, NUM_CELLS, OVER, PLAY, SETUP, V, WN,
@@ -8,7 +8,7 @@ from .engine import (
 )
 from .notation import action_to_str, cell_to_str, str_to_action, str_to_cell
 from .render import render_ascii
-from .env import QuanridorEnv, SingleAgentEnv, canonicalize_observation, observation_planes
+from .env import QuoridorEnv, SingleAgentEnv, canonicalize_observation, observation_planes
 from .agents import Agent, GreedyAgent, MinimaxAgent, RandomAgent, make_agent
 
 __version__ = "0.1.0"

@@ -1,10 +1,10 @@
 """
 Command-line entry point.
 
-    python -m quanridor                         # you (Player 1) vs the greedy bot
-    python -m quanridor --bot minimax --seat 2  # you play second against minimax
-    python -m quanridor --reveal                # turn the fog off in the display
-    python -m quanridor --selfplay greedy random --games 50
+    python -m quoridor                         # you (Player 1) vs the greedy bot
+    python -m quoridor --bot minimax --seat 2  # you play second against minimax
+    python -m quoridor --reveal                # turn the fog off in the display
+    python -m quoridor --selfplay greedy random --games 50
 """
 
 from __future__ import annotations
@@ -91,7 +91,7 @@ def selfplay(a_name: str, b_name: str, games: int, seed: Optional[int], rules: R
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(prog="quanridor", description=__doc__,
+    ap = argparse.ArgumentParser(prog="quoridor", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bot", default="greedy", choices=["random", "greedy", "minimax"])
     ap.add_argument("--seat", type=int, default=1, choices=[1, 2], help="your seat (1 moves first)")
