@@ -1,8 +1,6 @@
 """
-quoridor rules engine: Quoridor (9x9, two players) with fog of war.
-
-Pure Python, no dependencies, deterministic, and cheap to copy, so it can
-be used directly inside search algorithms and RL environments.
+Quoridor rules engine: 9x9 game board, two players starting in opposite edges.
+ Expanded Rule Implemention: Fog of war that prevents the player from seeing the full board. Turns the game from deterministic to stochastic.
 
 Coordinates
     Cells are (x, y). x is the column 0..8 (left to right, letters a..i) and
@@ -29,6 +27,10 @@ from collections import deque
 from dataclasses import asdict, dataclass
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
+# ---------------------------------------------------------------------------
+# Default Values
+# ---------------------------------------------------------------------------
+
 N = 9                       # board width / height
 WN = N - 1                  # wall-centre grid width / height
 NUM_CELLS = N * N           # 81
@@ -54,50 +56,48 @@ class IllegalActionError(ValueError):
 
 
 # ---------------------------------------------------------------------------
-# Rules that vary between Quoridor variants
+# Rule Configuration - Default Rule Set
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class RuleConfig:
-    """Every rule that may differ from the JavaScript original lives here.
+    """
+    The rules indicated below are based on the standard Quoridor rules and includes the additional Fog of War (FOW) implementation and an additional optional rule for potential draws.
 
-    Fields marked VERIFY are a reconstruction (standard Quoridor plus a
-    visibility-score fog of war) and should be checked against the JS source
-    before you rely on them for research results.
     """
 
-    walls_per_player: int = 10
-    choose_start: bool = True           # VERIFY: each player picks a start cell on their home row
-    default_start_col: int = 4          # start column when choose_start is False
-    fog_of_war: bool = True
-    home_visibility: int = 1            # VERIFY: initial visibility of your 4 home rows
-    middle_visibility: int = 0          # VERIFY: initial visibility of the middle row
-    enemy_visibility: int = -1          # VERIFY: initial visibility of the opponent's 4 rows
-    wall_vis_near: int = 2              # VERIFY: change on the 4 cells touching a new wall
-    wall_vis_far: int = 1               # VERIFY: change on the ring around those 4 cells
-    wall_affects_opponent: bool = True  # VERIFY: the opponent loses what the placer gains
-    see_adjacent_to_pawn: bool = True   # VERIFY: cells next to your pawn are always visible
-    max_turns: int = 200                # VERIFY: plies after setup before a draw (0 = no limit)
-    last_chance: bool = True            # VERIFY: if player 0 arrives, player 1 gets one reply;
-                                        #         both arriving is a draw
-
-
+    walls_per_player: int = 10          # The number of walls available per player - Default: 10
+    choose_start: bool = False          # Players can pick the starting cell on their home row - Default: False
+    default_start_col: int = 4          # Default starting column - Set to 4 (Center Square of Home Row) - If choose_start is True, agent can pick start
+    fog_of_war: bool = False             # Extended Implementation - Fog of War (FOW) - Default: False
+    home_visibility: int = 1             # FOW - initial visibility of agent's 4 home rows
+    middle_visibility: int = 0           # FOW - initial visibility of the middle row
+    enemy_visibility: int = -1           # FOW - initial visibility of the opponent's 4 rows
+    wall_vis_near: int = 2               # FOW -  change on the 4 cells touching a new wall
+    wall_vis_far: int = 1                # FOW -  change on the ring around those 4 cells
+    wall_affects_opponent: bool = True   # FOW -  the opponent loses what the placer gains
+    see_adjacent_to_pawn: bool = True    # FOW - cells next to your pawn are always visible
+    max_turns: int = 200                # Plies after start before a draw is reached - Set to 0 for no limit - Default: 200
+    last_chance: bool = False             # Optional Rule - If player 1 wins, player 2 gets one last turn, both reaching is a draw - Default: False
+                                        
+## FOW - Wall Visibility Rule
 def wall_visibility_footprint(orientation: int, cx: int, cy: int) -> Tuple[List[Cell], List[Cell]]:
     """Return (near_cells, far_cells) whose visibility a wall changes.
 
-    VERIFY AGAINST THE JS SOURCE. This single function is the most likely
-    place for the port to differ from the original. The default treats both
-    orientations the same: "near" is the 2x2 block touching the wall's centre
-    and "far" is the ring of 8 cells orthogonally adjacent to that block.
+    "near" is the 2x2 block touching the wall's centre
+    
+    "far" is the ring of 8 cells orthogonally adjacent to that block.
     """
     near = [(cx, cy), (cx + 1, cy), (cx, cy + 1), (cx + 1, cy + 1)]
+
     far = [
         (cx - 1, cy), (cx - 1, cy + 1), (cx + 2, cy), (cx + 2, cy + 1),
         (cx, cy - 1), (cx + 1, cy - 1), (cx, cy + 2), (cx + 1, cy + 2),
     ]
-    inside = lambda c: 0 <= c[0] < N and 0 <= c[1] < N  # noqa: E731
-    return [c for c in near if inside(c)], [c for c in far if inside(c)]
 
+    inside = lambda c: 0 <= c[0] < N and 0 <= c[1] < N #Check if the cell is inside the board
+
+    return [c for c in near if inside(c)], [c for c in far if inside(c)]
 
 # ---------------------------------------------------------------------------
 # Action and geometry helpers
@@ -113,7 +113,6 @@ def goal_row(player: int) -> int:
 
 def cell_index(x: int, y: int) -> int:
     return y * N + x
-
 
 def move_action(x: int, y: int) -> int:
     return y * N + x

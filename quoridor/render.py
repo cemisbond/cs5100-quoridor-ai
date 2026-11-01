@@ -28,7 +28,7 @@ def render_ascii(state: GameState, perspective: Optional[int] = None) -> str:
     mask = state.visible_mask(perspective) if perspective is not None else [True] * NUM_CELLS
     for y in range(N):
         for x in range(N):
-            r, c = 2 * (N - 1 - y) + 1, 4 * x + 2
+            r, c = 2 * y + 1, 4 * x + 2
             if mask[y * N + x]:
                 g[r][c] = "."
             else:
@@ -38,24 +38,24 @@ def render_ascii(state: GameState, perspective: Optional[int] = None) -> str:
         if pos is None:
             continue
         if perspective is None or p == perspective or mask[pos[1] * N + pos[0]]:
-            r, c = 2 * (N - 1 - pos[1]) + 1, 4 * pos[0] + 2
+            r, c = 2 * pos[1] + 1, 4 * pos[0] + 2
             g[r][c - 1], g[r][c], g[r][c + 1] = " ", PAWN_CHARS[p], " "
 
     for cy in range(WN):
         for cx in range(WN):
             kind = state.wall_slots[cy * WN + cx]
             if kind == 1:
-                r = 2 * (N - 1 - cy)
+                r = 2 * cy + 2
                 for c in range(4 * cx + 1, 4 * cx + 8):
                     g[r][c] = "="
             elif kind == 2:
                 c = 4 * (cx + 1)
-                for r in range(2 * (N - 1 - cy) - 1, 2 * (N - 1 - cy) + 2):
+                for r in range(2 * cy + 1, 2 * cy + 4):
                     g[r][c] = "#"
 
     lines = ["   " + "".join(f"  {COLS[x]} " for x in range(N))]
     for r in range(rows):
-        label = f"{N - (r - 1) // 2:>2} " if r % 2 else "   "
+        label = f"{(r - 1) // 2 + 1:>2} " if r % 2 else "   "
         lines.append(label + "".join(g[r]))
 
     if state.phase == OVER:

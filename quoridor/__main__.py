@@ -96,13 +96,13 @@ def main(argv=None) -> None:
     ap.add_argument("--bot", default="greedy", choices=["random", "greedy", "minimax"])
     ap.add_argument("--seat", type=int, default=1, choices=[1, 2], help="your seat (1 moves first)")
     ap.add_argument("--reveal", action="store_true", help="draw the board without fog")
-    ap.add_argument("--no-fog", action="store_true", help="play classic Quoridor (no fog of war)")
-    ap.add_argument("--fixed-start", action="store_true", help="skip the start-cell choice")
+    ap.add_argument("--fog", action="store_true", help="enable fog of war (default: classic Quoridor)")
+    ap.add_argument("--choose-start", action="store_true", help="let players pick their start cell")
     ap.add_argument("--selfplay", nargs=2, metavar=("BOT_A", "BOT_B"))
     ap.add_argument("--games", type=int, default=20)
     ap.add_argument("--seed", type=int, default=None)
     args = ap.parse_args(argv)
-    rules = RuleConfig(fog_of_war=not args.no_fog, choose_start=not args.fixed_start)
+    rules = RuleConfig(fog_of_war=args.fog, choose_start=args.choose_start)
     if args.selfplay:
         selfplay(args.selfplay[0], args.selfplay[1], args.games, args.seed, rules)
     else:
