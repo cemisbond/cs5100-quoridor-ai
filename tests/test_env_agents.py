@@ -9,7 +9,7 @@ from quoridor import (  # noqa: E402
     GameState, GreedyAgent, MinimaxAgent, QuoridorEnv, RandomAgent, RuleConfig,
     SingleAgentEnv, move_action, observation_planes,
 )
-from quoridor.agents import legal_from_mask  # noqa: E402
+from quoridor.base_agents import legal_from_mask  # noqa: E402
 from quoridor.env import NUM_PLANES  # noqa: E402
 
 

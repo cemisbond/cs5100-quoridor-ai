@@ -13,7 +13,7 @@ import argparse
 import time
 from typing import Optional
 
-from .agents import make_agent
+from .base_agents import make_agent
 from .engine import OVER, SETUP, GameState, IllegalActionError, RuleConfig, is_move_action
 from .notation import action_to_str, str_to_action
 from .render import render_ascii

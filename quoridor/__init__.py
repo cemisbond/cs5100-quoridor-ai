@@ -9,6 +9,6 @@ from .engine import (
 from .notation import action_to_str, cell_to_str, str_to_action, str_to_cell
 from .render import render_ascii
 from .env import QuoridorEnv, SingleAgentEnv, canonicalize_observation, observation_planes
-from .agents import Agent, GreedyAgent, MinimaxAgent, RandomAgent, make_agent
+from .base_agents import Agent, GreedyAgent, MinimaxAgent, RandomAgent, make_agent
 
 __version__ = "0.1.0"

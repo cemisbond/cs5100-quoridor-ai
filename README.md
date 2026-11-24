@@ -46,7 +46,9 @@ mask = obs["action_mask"]                   # 209 booleans
 
 - `engine.py`: rules, `GameState`, `RuleConfig`, fog of war, serialization
 - `env.py`: `QuoridorEnv`, `SingleAgentEnv`, `canonicalize_observation`, `observation_planes`
-- `agents.py`: `RandomAgent`, `GreedyAgent`, `MinimaxAgent`
+- `base_agents.py`: `RandomAgent`, `GreedyAgent`, `MinimaxAgent`
+- `cem_mcts_agent.py`: MCTS agent (in progress)
+- `go_learning_agent.py`: learning agent (in progress)
 - `notation.py`: `e2` / `e3h` notation, JS interop helpers to adjust
 - `render.py`: ASCII board, optionally through one player's fog
 
