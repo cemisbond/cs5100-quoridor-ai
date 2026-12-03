@@ -64,6 +64,12 @@ h1 {
   font-weight: 400; font-size: clamp(1.875rem, 3.2vw, 2.5rem); line-height: 1.1; margin: 0;
 }
 .tagline { margin: 6px 0 0; color: var(--muted); max-width: 60ch; }
+.server-note {
+  margin: 12px 0 0; padding: 10px 14px; max-width: 72ch; border-radius: 10px;
+  border: 1px solid var(--ghost-bad); background: var(--surface); color: var(--ink);
+}
+.server-note[hidden] { display: none; }
+code { font: .875em/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .layout {
   display: grid; grid-template-columns: minmax(0, 1fr) 330px;
   gap: clamp(20px, 3vw, 44px); align-items: start;
@@ -212,6 +218,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
   <header class="top">
     <h1>quoridor</h1>
     <p class="tagline">Race your pawn to the far side of the board. Fog hides most of what your opponent does, so every wall is a guess.</p>
+    <p id="server-note" class="server-note" role="status" hidden></p>
   </header>
 
   <main class="layout">
@@ -252,12 +259,10 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
         <div class="settings-body">
           <label class="field">Opponent
             <select id="opt-opponent">
-              <option value="easy">Easy bot (random moves)</option>
-              <option value="medium">Medium bot (shortest path)</option>
-              <option value="hard">Hard bot (plans around your reply)</option>
               <option value="local">Second player on this device</option>
             </select>
           </label>
+          <p class="note">Bots are the Python agents from the <code>quoridor</code> package, run by <code>web/server.py</code>.</p>
           <fieldset id="seat-field">
             <legend>Turn order</legend>
             <label class="check"><input type="radio" name="seat" value="1"> Go first</label>
@@ -282,7 +287,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
           <li>The colored line at each edge marks the side that player is racing to.</li>
           <li>To place a wall, choose Wall, point between squares, and click. Press R or right-click to rotate. On a touchscreen, tap once to preview and again to place.</li>
         </ul>
-        <p class="note">These rules match the Python port, whose fog rules are a reconstruction of the original quoridor.</p>
+        <p class="note">These rules match the Python engine, whose fog rules are a reconstruction of the original quoridor. Bot moves are computed by that engine and its agents.</p>
       </details>
     </aside>
   </main>
@@ -306,8 +311,10 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 </dialog>
 
 <script>
-/* quoridor rules engine and bots: a browser port of the Python package (quoridor-py).
-   Same coordinates, rules defaults and 209-action encoding as engine.py. */
+/* quoridor rules engine: a browser port of quoridor/engine.py, used only to draw
+   the board, show legal moves and check the human player's clicks. Same
+   coordinates and 209-action encoding as engine.py. The bots are not ported:
+   they run in Python (see pythonAgents below and web/server.py). */
 const quoridor = (() => {
   "use strict";
   const N = 9, WN = 8, NUM_CELLS = 81, NUM_SLOTS = 64, H = 0, V = 1;
@@ -707,164 +714,60 @@ const quoridor = (() => {
     }
   }
 
-  // ------------------------------------------------------------------ bots
-
-  function mulberry32(seed) {
-    let t = seed >>> 0;
-    return () => {
-      t = (t + 0x6d2b79f5) >>> 0;
-      let r = Math.imul(t ^ (t >>> 15), 1 | t);
-      r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
-      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  const legalFromMask = (mask) => mask.reduce((acc, ok, a) => (ok && acc.push(a), acc), []);
-
-  function wallsFromObs(obs) {
-    const out = [];
-    for (let cy = 0; cy < WN; cy++) for (let cx = 0; cx < WN; cx++) {
-      if (obs.h_walls[cy][cx]) out.push([H, cx, cy]);
-      if (obs.v_walls[cy][cx]) out.push([V, cx, cy]);
-    }
-    return out;
-  }
-
-  class RandomAgent {
-    constructor(seed, wallProb = 0.25) {
-      this.rng = mulberry32(seed ?? Math.floor(Math.random() * 2 ** 32));
-      this.wallProb = wallProb;
-      this.player = 0;
-    }
-    reset(p) { this.player = p; }
-    act(obs) {
-      const legal = legalFromMask(obs.action_mask);
-      const moves = legal.filter(isMove), walls = legal.filter((a) => !isMove(a));
-      const pick = (arr) => arr[Math.floor(this.rng() * arr.length)];
-      if (walls.length && (!moves.length || this.rng() < this.wallProb)) return pick(walls);
-      return pick(moves);
-    }
-  }
-
-  class BeliefAgent {
-    constructor(rules) { this.rules = Object.assign({}, DEFAULT_RULES, rules || {}); this.player = 0; this.lastSeen = null; }
-    reset(p) { this.player = p; this.lastSeen = null; }
-    opponentGuess(obs) {
-      if (obs.opponent_position) { this.lastSeen = obs.opponent_position; return this.lastSeen; }
-      const opp = 1 - this.player, target = this.lastSeen || [(N / 2) | 0, homeRow(opp)];
-      const hidden = [];
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (obs.board[y][x] === -1) hidden.push([x, y]);
-      if (!hidden.length) return target;
-      const dist = Game.fromPosition([[0, 0], [0, N - 1]], wallsFromObs(obs)).distanceField(opp);
-      let cands = hidden.filter(([x, y]) => dist[y * N + x] < UNREACH);
-      if (!cands.length) cands = hidden;
-      let best = null, bestKey = null;
-      for (const c of cands) {
-        const key = [Math.abs(c[0] - target[0]) + Math.abs(c[1] - target[1]), dist[c[1] * N + c[0]]];
-        if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) { best = c; bestKey = key; }
-      }
-      return best;
-    }
-    beliefState(obs) {
-      const me = this.player, positions = [null, null], wl = [0, 0];
-      positions[me] = obs.position;
-      positions[1 - me] = this.opponentGuess(obs);
-      wl[me] = obs.walls_left;
-      wl[1 - me] = obs.opponent_walls_left;
-      const rules = Object.assign({}, this.rules, { fog_of_war: false });
-      return Game.fromPosition(positions, wallsFromObs(obs), wl, me, obs.turn, rules);
-    }
-    setupAction() { return homeRow(this.player) * N + ((N / 2) | 0); }
-  }
-
-  function candidateWalls(s, mover) {
-    if (s.wallsLeft[mover] <= 0) return [];
-    const path = s.shortestPath(1 - mover);
-    if (!path) return [];
-    const out = new Set();
-    for (const e of pathEdges(path)) {
-      for (const [o, cx, cy] of wallsCuttingEdge(e)) if (s.wallLegal(o, cx, cy, mover)) out.add(wallAction(o, cx, cy));
-    }
-    return [...out].sort((a, b) => a - b);
-  }
-
-  class GreedyAgent extends BeliefAgent {
-    act(obs) {
-      const legal = legalFromMask(obs.action_mask);
-      if (obs.phase === "setup") { const a = this.setupAction(); return legal.includes(a) ? a : legal[0]; }
-      const s = this.beliefState(obs), me = this.player, opp = 1 - me;
-      const dMe = s.pathLength(me), dOpp = s.pathLength(opp), legalSet = new Set(legal);
-      if (dOpp < dMe) {
-        let best = null, bestGain = 0;
-        for (const a of candidateWalls(s, me)) {
-          if (!legalSet.has(a)) continue;
-          const c = s.copy();
-          c.step(a, false);
-          const gain = (c.pathLength(opp) - dOpp) - (c.pathLength(me) - dMe);
-          if (gain > bestGain) { best = a; bestGain = gain; }
-        }
-        if (best !== null) return best;
-      }
-      const dist = s.distanceField(me);
-      const moves = legal.filter(isMove);
-      return moves.reduce((b, a) => (dist[a] < dist[b] || (dist[a] === dist[b] && a < b) ? a : b), moves[0]);
-    }
-  }
-
-  class MinimaxAgent extends BeliefAgent {
-    constructor(depth = 2, rules) { super(rules); this.depth = depth; }
-    act(obs) {
-      const legal = legalFromMask(obs.action_mask);
-      if (obs.phase === "setup") { const a = this.setupAction(); return legal.includes(a) ? a : legal[0]; }
-      const s = this.beliefState(obs), me = this.player, legalSet = new Set(legal);
-      let root = legal.filter((a) => isMove(a) && a !== s.pos[1 - me]);
-      root = root.concat(candidateWalls(s, me).filter((a) => legalSet.has(a)));
-      if (!root.length) return legal[0];
-      let best = root[0], bestVal = -Infinity, alpha = -Infinity;
-      for (const a of this.order(s, root)) {
-        const c = s.copy();
-        c.step(a, false);
-        const v = this.search(c, this.depth - 1, alpha, Infinity, me);
-        if (v > bestVal) { best = a; bestVal = v; }
-        alpha = Math.max(alpha, v);
-      }
-      return best;
-    }
-    order(s, actions) {
-      const dist = s.distanceField(s.current);
-      const key = (a) => (a < NUM_CELLS ? dist[a] : UNREACH);
-      return actions.slice().sort((a, b) => key(a) - key(b) || a - b);
-    }
-    children(s) { return this.order(s, s.pawnMoves(s.current).concat(candidateWalls(s, s.current))); }
-    search(s, depth, alpha, beta, root) {
-      if (s.over) return s.winner === null ? 0 : (s.winner === root ? 1000 + depth : -(1000 + depth));
-      if (depth <= 0) return this.evaluate(s, root);
-      const maximizing = s.current === root;
-      let value = maximizing ? -Infinity : Infinity;
-      for (const a of this.children(s)) {
-        const c = s.copy();
-        c.step(a, false);
-        const v = this.search(c, depth - 1, alpha, beta, root);
-        if (maximizing) { value = Math.max(value, v); alpha = Math.max(alpha, v); }
-        else { value = Math.min(value, v); beta = Math.min(beta, v); }
-        if (alpha >= beta) break;
-      }
-      return value;
-    }
-    evaluate(s, root) {
-      const opp = 1 - root;
-      return (s.pathLength(opp) - s.pathLength(root)) + 0.15 * (s.wallsLeft[root] - s.wallsLeft[opp])
-        + (s.current === root ? 0.5 : -0.5);
-    }
-  }
-
   return {
     N, WN, NUM_CELLS, NUM_ACTIONS, H, V, HOFF, VOFF, COLS, DEFAULT_RULES,
-    Game, RandomAgent, GreedyAgent, MinimaxAgent,
+    Game,
     homeRow, goalRow, moveAction, wallAction, isMove, actionCell, actionWall, actionStr, cellStr,
   };
 })();
 if (typeof module !== "undefined") module.exports = quoridor;
+
+/* Bots: the page has no AI of its own. Every bot move is chosen by the Python
+   agents in quoridor/ (base_agents.py, cem_mcts_agent.py, ...) through
+   web/server.py, which replays the game with the Python engine and calls
+   agent.act(state.observation(player)). */
+const pythonAgents = (() => {
+  "use strict";
+  const newSession = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+  async function request(path, body) {
+    let res;
+    try {
+      res = await fetch(path, body === undefined ? { cache: "no-store" } : {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+    } catch (e) {
+      throw new Error("Can’t reach the agent server. Start it with: python web/server.py");
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* not JSON */ }
+    if (!res.ok || !data) throw new Error((data && data.error) || `Agent server error (${res.status}).`);
+    return data;
+  }
+
+  /** List the agents registered in quoridor.base_agents.AGENTS. */
+  async function list() {
+    if (location.protocol === "file:") {
+      throw new Error("Opened as a file, so the Python agents aren’t available. Run python web/server.py and use the address it prints.");
+    }
+    return (await request("/api/agents")).agents;
+  }
+
+  /** One Python agent instance on the server, kept for the length of a game. */
+  class PythonAgent {
+    constructor(name) { this.name = name; this.player = 0; this.session = newSession(); }
+    reset(p) { this.player = p; this.session = newSession(); }
+    async act(game) {
+      const data = await request("/api/move", {
+        session: this.session, agent: this.name, player: this.player,
+        rules: game.rules, history: game.history,
+      });
+      return data.action;
+    }
+  }
+
+  return { list, PythonAgent };
+})();
 
 </script>
 <script>
@@ -878,23 +781,28 @@ if (typeof module !== "undefined") module.exports = quoridor;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ------------------------------------------------------------- settings
-  const DEFAULTS = { opponent: "medium", seat: 1, fog: true, chooseStart: true, reveal: false };
+  const DEFAULTS = { opponent: "greedy", seat: 1, fog: true, chooseStart: true, reveal: false };
+  const LEGACY_OPPONENTS = { easy: "random", medium: "greedy", hard: "minimax" };   // old JS bot names
   const settings = (() => {
+    let s = Object.assign({}, DEFAULTS);
     try {
       const raw = localStorage.getItem("quoridor-settings");
-      if (raw) return Object.assign({}, DEFAULTS, JSON.parse(raw));
+      if (raw) s = Object.assign(s, JSON.parse(raw));
     } catch (e) { /* storage unavailable */ }
-    return Object.assign({}, DEFAULTS);
+    s.opponent = LEGACY_OPPONENTS[s.opponent] || s.opponent;
+    return s;
   })();
   const saveSettings = () => {
     try { localStorage.setItem("quoridor-settings", JSON.stringify(settings)); } catch (e) { /* ignore */ }
   };
 
   // ------------------------------------------------------------- state
-  let game, bot = null, botPlayer = -1, opponent = "medium", humanSeat = 0;
+  let game, bot = null, botPlayer = -1, opponent = "greedy", humanSeat = 0;
+  let agentLabels = {}, serverNote = "";   // filled from the Python server's /api/agents
   let mode = "move", orient = H, flipped = false;
   let hoverCell = -1, hoverWall = null, pendingWall = null;
-  let botTimer = null, resultTimer = null, handoffFor = -1, flash = "", flashTimer = null;
+  let botBusy = false, botToken = 0, botError = "";
+  let resultTimer = null, handoffFor = -1, flash = "", flashTimer = null;
   let cursor = { sc: 4, sr: 8, i: 4, j: 4 }, cursorOn = false;
   let shownWalls = new Set();
   const pawnShown = [false, false];
@@ -903,9 +811,9 @@ if (typeof module !== "undefined") module.exports = quoridor;
   const local = () => opponent === "local";
   const fogActive = () => game.rules.fog_of_war && !settings.reveal;
   const isHuman = (p) => local() || p === humanSeat;
-  const humanTurn = () => !game.over && handoffFor < 0 && isHuman(game.current) && botTimer === null;
+  const humanTurn = () => !game.over && handoffFor < 0 && isHuman(game.current) && !botBusy;
   const name = (p) => (local() ? `Player ${p + 1}` : p === humanSeat ? "You" : "Bot");
-  const botLabel = { easy: "Easy bot", medium: "Medium bot", hard: "Hard bot" };
+  const botName = () => (agentLabels[opponent] || opponent).split(" (")[0];
 
   function viewer() {
     if (game.over || !fogActive()) return null;
@@ -1113,7 +1021,9 @@ if (typeof module !== "undefined") module.exports = quoridor;
     if (handoffFor >= 0) return [`Pass to Player ${handoffFor + 1}`, ""];
     const p = game.current;
     if (!isHuman(p)) {
-      return [game.phase === "setup" ? "The bot is choosing a start square…" : "The bot is thinking…", ""];
+      if (botError) return [`${botName()} couldn’t move`, `${botError} Undo or start a new game to try again.`];
+      return [game.phase === "setup" ? `${botName()} is choosing a start square…` : `${botName()} is thinking…`,
+        "The move is computed by the Python agent."];
     }
     if (game.phase === "setup") {
       return [local() ? `Player ${p + 1}: choose a start square` : "Choose your start square",
@@ -1150,7 +1060,7 @@ if (typeof module !== "undefined") module.exports = quoridor;
     for (const p of [0, 1]) {
       const row = document.createElement("div");
       row.className = "player" + (!game.over && game.current === p ? " active" : "");
-      const who = local() ? `Player ${p + 1}` : p === humanSeat ? "You" : botLabel[opponent];
+      const who = local() ? `Player ${p + 1}` : p === humanSeat ? "You" : botName();
       const order = p === 0 ? "Goes first" : "Goes second";
       const left = game.wallsLeft[p];
       let pips = "";
@@ -1245,16 +1155,35 @@ if (typeof module !== "undefined") module.exports = quoridor;
     }
   }
 
+  // Ask the Python agent for a move. Replies that arrive after an undo or a new
+  // game carry a stale token and are dropped.
   function scheduleBot() {
-    if (!bot || game.over || game.current !== botPlayer || botTimer !== null) return;
-    botTimer = setTimeout(() => {
-      const a = bot.act(game.observation(botPlayer));
-      botTimer = null;
+    if (!bot || game.over || game.current !== botPlayer || botBusy || handoffFor >= 0) return;
+    botBusy = true;
+    botError = "";
+    const token = ++botToken, started = performance.now();
+    const minDelay = reducedMotion ? 0 : game.phase === "setup" ? 350 : 480;
+    bot.act(game).then((a) => new Promise((resolve) => {
+      setTimeout(() => resolve(a), Math.max(0, minDelay - (performance.now() - started)));
+    })).then((a) => {
+      if (token !== botToken) return;
+      botBusy = false;
       game.step(a);
       afterAction();
-    }, game.phase === "setup" ? 350 : 480);
+    }).catch((err) => {
+      if (token !== botToken) return;
+      botBusy = false;
+      botError = err.message || String(err);
+      render();
+    });
     renderPanel();
     renderOverlay();
+  }
+
+  function cancelBot() {
+    botToken++;
+    botBusy = false;
+    botError = "";
   }
 
   function tryCell(i) {
@@ -1301,7 +1230,7 @@ if (typeof module !== "undefined") module.exports = quoridor;
 
   function undo() {
     if (!canUndo()) return;
-    clearTimeout(botTimer); botTimer = null;
+    cancelBot();
     clearTimeout(resultTimer);
     closeResult();
     let cut = game.history.length - 1;
@@ -1315,19 +1244,22 @@ if (typeof module !== "undefined") module.exports = quoridor;
   }
 
   function newGame() {
-    clearTimeout(botTimer); botTimer = null;
+    cancelBot();
     clearTimeout(resultTimer);
     closeResult();
     $("handoff").hidden = true;
     handoffFor = -1;
     opponent = settings.opponent;
+    if (opponent !== "local" && !(opponent in agentLabels)) {
+      // Saved agent is not offered by the server (or the server is down).
+      opponent = Object.keys(agentLabels)[0] || "local";
+    }
     humanSeat = local() ? 0 : settings.seat - 1;
     game = new Game({ fog_of_war: settings.fog, choose_start: settings.chooseStart });
     bot = null; botPlayer = -1;
     if (!local()) {
       botPlayer = 1 - humanSeat;
-      bot = opponent === "easy" ? new Q.RandomAgent(undefined, 0.2)
-        : opponent === "hard" ? new Q.MinimaxAgent(2) : new Q.GreedyAgent();
+      bot = new pythonAgents.PythonAgent(opponent);
       bot.reset(botPlayer);
     }
     mode = "move"; pendingWall = null; hoverWall = null; hoverCell = -1; flash = "";
@@ -1453,13 +1385,44 @@ if (typeof module !== "undefined") module.exports = quoridor;
   // settings controls
   const optOpp = $("opt-opponent"), optFog = $("opt-fog"), optStart = $("opt-start"), optReveal = $("opt-reveal");
   const seatRadios = document.querySelectorAll('input[name="seat"]');
+  function buildOpponentMenu() {
+    optOpp.textContent = "";
+    for (const [value, label] of Object.entries(agentLabels)) {
+      const o = document.createElement("option");
+      o.value = value;
+      o.textContent = label;
+      optOpp.appendChild(o);
+    }
+    const o = document.createElement("option");
+    o.value = "local";
+    o.textContent = "Second player on this device";
+    optOpp.appendChild(o);
+    const note = $("server-note");
+    note.textContent = serverNote ? `Bots unavailable. ${serverNote}` : "";
+    note.hidden = !serverNote;
+  }
+
+  async function loadAgents() {
+    try {
+      const agents = await pythonAgents.list();
+      agentLabels = {};
+      for (const a of agents) agentLabels[a.name] = a.label;
+      serverNote = "";
+    } catch (e) {
+      agentLabels = {};
+      serverNote = e.message || String(e);
+    }
+    buildOpponentMenu();
+  }
+
   function syncSettingsUI() {
-    optOpp.value = settings.opponent;
+    const known = settings.opponent === "local" || settings.opponent in agentLabels;
+    optOpp.value = known ? settings.opponent : optOpp.options[0].value;
     optFog.checked = settings.fog;
     optStart.checked = settings.chooseStart;
     optReveal.checked = settings.reveal;
     seatRadios.forEach((r) => { r.checked = Number(r.value) === settings.seat; });
-    $("seat-field").disabled = settings.opponent === "local";
+    $("seat-field").disabled = optOpp.value === "local";
   }
   optOpp.addEventListener("change", () => { settings.opponent = optOpp.value; saveSettings(); syncSettingsUI(); });
   optFog.addEventListener("change", () => { settings.fog = optFog.checked; saveSettings(); });
@@ -1472,8 +1435,10 @@ if (typeof module !== "undefined") module.exports = quoridor;
   });
   seatRadios.forEach((r) => r.addEventListener("change", () => { settings.seat = Number(r.value); saveSettings(); }));
 
-  syncSettingsUI();
-  newGame();
+  loadAgents().then(() => {
+    syncSettingsUI();
+    newGame();
+  });
 })();
 </script>
 </body>
