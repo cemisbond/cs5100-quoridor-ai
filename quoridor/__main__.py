@@ -13,6 +13,10 @@ import argparse
 import time
 from typing import Optional
 
+from concurrent.futures import ProcessPoolExecutor, as_completed
+import os
+from .selfplay import play_single_game
+
 from .base_agents import make_agent
 from .engine import OVER, SETUP, GameState, IllegalActionError, RuleConfig, is_move_action
 from .notation import action_to_str, str_to_action
@@ -64,47 +68,63 @@ def play_human(bot_name: str, human: int, reveal: bool, seed: Optional[int], rul
     print(render_ascii(state))
 
 
-def selfplay(a_name: str, b_name: str, games: int, seed: Optional[int], rules: RuleConfig) -> None:
+def selfplay(
+    a_name: str,
+    b_name: str,
+    games: int,
+    seed: Optional[int],
+    rules: RuleConfig,
+    workers: Optional[int] = None,
+) -> None:
     wins = {a_name + " (A)": 0, b_name + " (B)": 0, "draw": 0}
     turns, started = 0, time.perf_counter()
-    for g in range(games):
-        a_seat = g % 2  # alternate seats for fairness
-        agents = [None, None]
-        agents[a_seat] = make_agent(a_name, seed=None if seed is None else seed + 2 * g)
-        agents[1 - a_seat] = make_agent(b_name, seed=None if seed is None else seed + 2 * g + 1)
-        agents[0].reset(0)
-        agents[1].reset(1)
-        state = GameState(rules)
-        while state.phase != OVER:
-            state.step(agents[state.current].act(state.observation(state.current)))
-        turns += state.turn
-        if state.winner is None:
+
+    max_workers = min(games, workers or os.cpu_count() or 1)
+
+    if max_workers <= 1:
+        results = (play_single_game(g, a_name, b_name, seed, rules) for g in range(games))
+    else:
+        with ProcessPoolExecutor(max_workers=max_workers) as executor:
+            futures = [
+                executor.submit(play_single_game, g, a_name, b_name, seed, rules)
+                for g in range(games)
+            ]
+            results = (f.result() for f in as_completed(futures))
+
+    for winner, a_seat, game_turns in results:
+        turns += game_turns
+        if winner is None:
             wins["draw"] += 1
-        elif state.winner == a_seat:
+        elif winner == a_seat:
             wins[a_name + " (A)"] += 1
         else:
             wins[b_name + " (B)"] += 1
+
     elapsed = time.perf_counter() - started
-    print(f"{games} games, avg {turns / max(games, 1):.1f} plies, {elapsed / max(games, 1):.3f}s per game")
+    print(
+        f"{games} games ({max_workers} workers), "
+        f"avg {turns / max(games, 1):.1f} plies, "
+        f"{elapsed:.2f}s total ({elapsed / max(games, 1):.3f}s wall/game)"
+    )
     for k, v in wins.items():
         print(f"  {k:<16} {v}")
-
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="quoridor", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bot", default="greedy", choices=["random", "greedy", "minimax", "mcts", "learning"])
+    ap.add_argument("--bot", default="greedy", choices=["random", "greedy", "minimax"])
     ap.add_argument("--seat", type=int, default=1, choices=[1, 2], help="your seat (1 moves first)")
     ap.add_argument("--reveal", action="store_true", help="draw the board without fog")
     ap.add_argument("--fog", action="store_true", help="enable fog of war (default: classic Quoridor)")
     ap.add_argument("--choose-start", action="store_true", help="let players pick their start cell")
     ap.add_argument("--selfplay", nargs=2, metavar=("BOT_A", "BOT_B"))
+    ap.add_argument("--workers", type=int, default=None, help="number of parallel processes (default: CPU count)")
     ap.add_argument("--games", type=int, default=20)
     ap.add_argument("--seed", type=int, default=None)
     args = ap.parse_args(argv)
     rules = RuleConfig(fog_of_war=args.fog, choose_start=args.choose_start)
     if args.selfplay:
-        selfplay(args.selfplay[0], args.selfplay[1], args.games, args.seed, rules)
+        selfplay(args.selfplay[0], args.selfplay[1], args.games, args.seed, rules, args.workers)
     else:
         play_human(args.bot, args.seat - 1, args.reveal, args.seed, rules)
 

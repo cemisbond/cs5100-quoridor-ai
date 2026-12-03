@@ -58,9 +58,9 @@ class MCTSAgent(BeliefAgent):
         self,
         iterations: int = 512,               # Simulation Count per move - initial test value 100
         time_limit: Optional[float] = None,  # Time Limit - Initially turned off, potential use for improvement
-        exploration: float = math.sqrt(1.8),   # Exploration Constant - Initially sqrt of 2, similar to PS4
-        rollout_depth: int = 32,             # Max plies simulated per rollout before cutoff
-        rollout_epsilon: float = 0.2,        # 20% chance of random move/wall vs 80% shortest-path step
+        exploration: float = 0.5, #math.sqrt(1.8),   # Exploration Constant - Initially sqrt of 2, similar to PS4
+        rollout_depth: int = 16,             # Max plies simulated per rollout before cutoff
+        rollout_epsilon: float = 0.05,        # 20% chance of random move/wall vs 80% shortest-path step
         rules: Optional[RuleConfig] = None,  # Manual Rule Set
         seed: Optional[int] = None,          # Manual RNG Seed Set
         determinize_fog: bool = True,        # Toggle per-iteration opponent sampling under Fog of War
