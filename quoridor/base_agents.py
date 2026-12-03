@@ -23,7 +23,6 @@ from .engine import (
     action_cell, home_row, is_move_action, path_edges, wall_action, walls_cutting_edge,
 )
 
-
 def legal_from_mask(mask: List[bool]) -> List[int]:
     return [a for a, ok in enumerate(mask) if ok]
 
@@ -76,7 +75,7 @@ def _walls_from_obs(obs: Dict):
     return walls
 
 
-class _BeliefAgent(Agent):
+class BeliefAgent(Agent):
     """Tracks the opponent's last known position and builds search states."""
 
     def __init__(self, rules: Optional[RuleConfig] = None):
@@ -135,7 +134,7 @@ def _candidate_walls(s: GameState, mover: int) -> List[int]:
     return sorted(out)
 
 
-class GreedyAgent(_BeliefAgent):
+class GreedyAgent(BeliefAgent):
     name = "greedy"
 
     def act(self, obs: Dict) -> int:
@@ -166,7 +165,7 @@ class GreedyAgent(_BeliefAgent):
         return min(moves, key=lambda a: (dist[a], a))
 
 
-class MinimaxAgent(_BeliefAgent):
+class MinimaxAgent(BeliefAgent):
     name = "minimax"
     WIN = 1000.0
 
@@ -237,13 +236,15 @@ class MinimaxAgent(_BeliefAgent):
         score += 0.5 if s.current == root else -0.5   # tempo
         return score
 
+#CEM & GO AGENT IMPORTS
+from .cem_mcts_agent import MCTSAgent
 
-AGENTS = {"random": RandomAgent, "greedy": GreedyAgent, "minimax": MinimaxAgent}
+AGENTS = {"random": RandomAgent, "greedy": GreedyAgent, "minimax": MinimaxAgent, "mcts": MCTSAgent} # "learning":LearningAgent} #PLACEHOLDER NAME FOR LEARNING AGENT _ GO TO CONFIRM
 
 
 def make_agent(name: str, seed: Optional[int] = None, **kwargs) -> Agent:
-    if name == "random":
-        return RandomAgent(seed=seed, **kwargs)
+    if name in ("random", "mcts"): #SEED IMPLEMENTATION FOR RANDOM & MCTS
+        return AGENTS[name](seed=seed, **kwargs)
     if name not in AGENTS:
         raise ValueError(f"unknown agent {name!r}; choose from {sorted(AGENTS)}")
     return AGENTS[name](**kwargs)

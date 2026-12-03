@@ -93,7 +93,7 @@ def selfplay(a_name: str, b_name: str, games: int, seed: Optional[int], rules: R
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="quoridor", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bot", default="greedy", choices=["random", "greedy", "minimax"])
+    ap.add_argument("--bot", default="greedy", choices=["random", "greedy", "minimax", "mcts", "learning"])
     ap.add_argument("--seat", type=int, default=1, choices=[1, 2], help="your seat (1 moves first)")
     ap.add_argument("--reveal", action="store_true", help="draw the board without fog")
     ap.add_argument("--fog", action="store_true", help="enable fog of war (default: classic Quoridor)")

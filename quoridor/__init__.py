@@ -11,4 +11,6 @@ from .render import render_ascii
 from .env import QuoridorEnv, SingleAgentEnv, canonicalize_observation, observation_planes
 from .base_agents import Agent, GreedyAgent, MinimaxAgent, RandomAgent, make_agent
 
+from .cem_mcts_agent import MCTSAgent
+
 __version__ = "0.1.0"
