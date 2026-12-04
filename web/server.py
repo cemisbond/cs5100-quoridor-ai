@@ -55,8 +55,9 @@ LABELS = {
     "greedy": "Greedy agent (shortest path)",
     "minimax": "Minimax agent (depth-2 alpha-beta)",
     "mcts": "MCTS agent (Monte Carlo tree search)",
+    "learning": "Learning agent (PPO policy network)",
 }
-ORDER = ["random", "greedy", "minimax", "mcts"]
+ORDER = ["random", "greedy", "minimax", "mcts", "learning"]
 
 MAX_SESSIONS = 64
 MAX_BODY = 64 * 1024

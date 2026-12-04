@@ -1,0 +1,10 @@
+pairing,agent,games,walls/game,first wall at %,early %,mid %,late %,ran out %,win %,wins per 100 walls
+baseline vs mcts,baseline,100,8.3,17.1,31.2,49.3,19.5,49.0,70.0,8.5
+baseline vs mcts,mcts,100,10.0,10.7,57.4,41.9,0.7,98.0,30.0,3.0
+baseline vs rl,baseline,100,7.2,25.5,21.4,71.5,7.1,60.0,100.0,13.9
+baseline vs rl,rl,100,6.1,28.5,25.2,65.2,9.5,44.0,0.0,0.0
+mcts vs rl,mcts,100,9.6,8.1,80.5,18.2,1.4,95.0,97.0,10.1
+mcts vs rl,rl,100,8.7,13.6,73.0,22.1,4.9,67.0,1.0,0.1
+all,baseline,200,7.7,20.8,26.7,59.6,13.7,54.5,85.0,11.0
+all,mcts,200,9.8,9.4,68.7,30.2,1.0,96.5,63.5,6.5
+all,rl,200,7.4,20.2,53.3,39.9,6.8,55.5,0.5,0.1

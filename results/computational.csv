@@ -1,0 +1,4 @@
+agent,moves,mean ms,median ms,p95 ms,nodes/move,legal,considered,reduction %,b*
+baseline,5468,30.4,10.3,107.1,36.2,79.1,10.0,87.3,5.53
+mcts,8917,"1,552.8",979.9,"4,714.6",493.8,39.8,6.8,82.8,-
+rl,7991,3.6,3.1,7.6,1,56.5,6.4,88.7,-

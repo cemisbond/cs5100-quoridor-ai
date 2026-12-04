@@ -31,8 +31,8 @@ python -m quoridor --fog --reveal           # fog on, but draw the whole board
 ```
 
 Type a cell (`e2`) to move, a wall (`e3h`, `e3v`) to place one, `moves` to list
-legal actions, `help`, or `quit`. Terminal play offers `random`, `greedy` and
-`minimax`; the MCTS agent is available in self-play and in the browser.
+legal actions, `help`, or `quit`. Terminal play offers every registered agent:
+`random`, `greedy`, `minimax`, `mcts` and `learning` (when torch is installed).
 
 ### Agent self-play
 
@@ -42,30 +42,56 @@ python -m quoridor --selfplay minimax greedy --games 20 --seed 0   # reproducibl
 python -m quoridor --selfplay mcts minimax --games 10 --workers 4 --fog
 ```
 
-Agents: `random`, `greedy`, `minimax`, `mcts`. Seats alternate every game, and
+Agents: `random`, `greedy`, `minimax`, `mcts`, `learning` (needs torch, see below). Seats alternate every game, and
 games run in parallel processes (`--workers`, default: CPU count; `--workers 1`
 runs them one after another). The summary prints win counts per agent, draws,
-average plies and wall-clock time per game.
+average plies and wall-clock time per game. Each game starts with 2 random pawn
+moves (`--opening-plies`): greedy, minimax and the learning agent are
+deterministic, so without them every game per seat would be an exact replay.
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--bot` | `greedy` | terminal opponent: `random`, `greedy`, `minimax` |
+| `--bot` | `greedy` | terminal opponent: `random`, `greedy`, `minimax`, `mcts`, `learning` |
 | `--seat` | `1` | your seat in terminal play (1 moves first) |
 | `--selfplay A B` | off | play agent A against agent B instead of a human game |
 | `--games` | `20` | number of self-play games |
 | `--workers` | CPU count | parallel self-play processes |
 | `--seed` | none | seed for reproducible self-play |
+| `--opening-plies` | `2` | random pawn moves before the agents take over (`0` = standard start) |
 | `--fog` | off | enable fog of war (default: classic Quoridor) |
 | `--choose-start` | off | players pick their start square on the home row |
 | `--reveal` | off | terminal play: draw the board without fog |
 
 ## Tests
 
+The three analyses from the proposal (p.5, "Results Expected"). Each plays 100
+games per pairing by default (baseline vs MCTS, baseline vs RL, MCTS vs RL;
+baseline = depth-2 alpha-beta minimax), alternating the starting player. They
+share one game cache in `results/games/`, so whichever runs first plays the
+games and the other two reuse them. Tables print to the terminal and are saved
+as CSV and PNG in `results/` (plots need `matplotlib`).
+
 | File | Description |
 |---|---|
-| `tests/head_to_head_analysis.py` | |
-| `tests/wall_usage_analysis.py` | |
-| `tests/computational_analysis.py` | |
+| `tests/head_to_head_analysis.py` | 1. Win rate %: per pairing and pooled, 95% Wilson interval, split by moving first / second, avg game length |
+| `tests/computational_analysis.py` | 2. Time per move (mean / median / p95), nodes expanded per decision, legal vs considered root actions (branching factor reduction), minimax effective branching factor b* |
+| `tests/wall_usage_analysis.py` | 3. Walls per game, when the first wall goes down, early / mid / late share of walls, depletion curve, win rate per wall and by walls used |
+| `tests/analysis_common.py` | Shared code: plays each pairing once and saves the games so all 3 scripts use the same ones. Node counts come from `nodes` / `root_size` that minimax, MCTS and the learning agent store after every move |
+
+```bash
+python tests/head_to_head_analysis.py                   # 100 games x 3 pairings, then cached
+python tests/computational_analysis.py                  # reuses the cache
+python tests/wall_usage_analysis.py
+python tests/head_to_head_analysis.py --games 20 --workers 4           # quick run
+python tests/head_to_head_analysis.py --pairings baseline:greedy rl:greedy
+python tests/computational_analysis.py --fresh --workers 1              # clean timing
+```
+
+Common flags: `--games`, `--pairings A:B ...` (agents: `baseline`, `mcts`, `rl`,
+`greedy`, `random`), `--workers`, `--seed`, `--opening-plies`, `--fog`,
+`--fresh` (replay instead of using the cache), `--no-plots`. Pairings with MCTS
+are the slow ones (about 0.5-1 s per MCTS move at 512 iterations).
+`tests/x_*.py` are the earlier tests, kept for reference.
 
 ## Conventions
 
@@ -83,7 +109,7 @@ average plies and wall-clock time per game.
 - `env.py`: `QuoridorEnv`, `SingleAgentEnv`, `canonicalize_observation`, `observation_planes`
 - `base_agents.py`: `RandomAgent`, `GreedyAgent`, `MinimaxAgent`, the `AGENTS` registry and `make_agent()`
 - `cem_mcts_agent.py`: `MCTSAgent` (UCB selection, shortest-path rollouts, fog determinization) - Developed by Cem Ozsumer
-- `go_learning_agent.py`: PPO learning agent (in progress) - Developed by Gaurang Karpe
+- `go_learning_agent.py`: PPO learning agent, its network and trainer - Developed by Gaurang Karpe
 - `selfplay.py`: `play_single_game()`, the worker used by parallel self-play
 - `__main__.py`: command-line entry point (terminal play and `--selfplay`)
 - `notation.py`: `e2` / `e3h` notation, JS interop helpers to adjust
@@ -122,3 +148,46 @@ a short wait on its turns.
 
 Opening `quoridor.html` directly as a file still works for two players on one
 device, but the bots need the server running.
+
+## Learning agent (PPO) - Go (Gaurang)
+
+Needs torch: `pip install -e ".[rl]"`.
+
+```bash
+python -m quoridor.go_learning_agent eval --opponent greedy --games 20     # uses models/go_ppo.pt
+python -m quoridor --selfplay learning minimax --games 20
+python -m quoridor.go_learning_agent train --out models/my_run.pt          # all stages, pure PPO
+python -m quoridor.go_learning_agent train --warm-start 30000 --stages greedy --out models/ws.pt
+python tests/test_learning_agent.py
+```
+
+- Input: the 8 board planes from the agent's own point of view plus 2 planes
+  with each player's BFS distance to the goal. Output: a score for each of the
+  209 actions (illegal ones masked out) and a value between -1 and 1.
+- Reward: +1 win / -1 loss / 0 draw, plus a small bonus for getting ahead in
+  the shortest-path race.
+- Training stages: random -> shortest-path runner -> greedy -> depth-1 minimax
+  -> self-play against older copies. Half the games in each stage are against
+  earlier opponents so it doesn't forget, and games start with a few random
+  moves. A copy is saved after every stage (`<out>_<stage>.pt`) because later
+  stages sometimes made it worse, so we evaluate those and keep the best.
+- Walls are limited to ones that cut the opponent's shortest path (fallback
+  from the proposal, same walls minimax and MCTS look at). `--full-walls`
+  turns this off.
+
+Models in `models/`:
+
+| File | How it was trained |
+|---|---|
+| `go_ppo.pt` (default) | warm start copying 30k depth-2 minimax moves, then PPO against greedy |
+| `go_ppo_pure_rl.pt` | pure PPO: random -> runner -> greedy, no warm start |
+
+Results (20 games, seats alternating, 2 random opening moves):
+
+| Model | vs random | vs greedy | vs minimax (d2) | vs MCTS | ms/move |
+|---|---|---|---|---|---|
+| `go_ppo.pt` | 20-0 | 3-17 | 0-20 | 0-9, 1 draw (10 games) | ~3 |
+| `go_ppo_pure_rl.pt` | 18-0 (2 draws) | 0-20 | 0-20 | - | ~3 |
+
+Both trained for about an hour on a 2-core CPU, so they are still much weaker
+than the search agents. Longer training (GPU / cluster) is the next step.

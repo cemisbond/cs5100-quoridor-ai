@@ -12,6 +12,7 @@ dependencies = []
 
 [project.optional-dependencies]
 numpy = ["numpy"]
+rl = ["torch", "numpy"]
 dev = ["pytest", "numpy"]
 
 [project.scripts]

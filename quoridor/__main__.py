@@ -10,14 +10,15 @@ Command-line entry point.
 from __future__ import annotations
 
 import argparse
+import inspect
 import time
 from typing import Optional
 
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import os
-from .selfplay import play_single_game
+from .selfplay import DEFAULT_OPENING_PLIES, play_single_game
 
-from .base_agents import make_agent
+from .base_agents import AGENTS, make_agent
 from .engine import OVER, SETUP, GameState, IllegalActionError, RuleConfig, is_move_action
 from .notation import action_to_str, str_to_action
 from .render import render_ascii
@@ -33,7 +34,9 @@ HELP = """Commands:
 
 def play_human(bot_name: str, human: int, reveal: bool, seed: Optional[int], rules: RuleConfig) -> None:
     state = GameState(rules)
-    bot = make_agent(bot_name, seed=seed)
+    # Pass the game's rules (fog, choose-start) to agents that model the board themselves
+    kwargs = {"rules": rules} if "rules" in inspect.signature(AGENTS[bot_name].__init__).parameters else {}
+    bot = make_agent(bot_name, seed=seed, **kwargs)
     bot.reset(1 - human)
     print(HELP)
     while state.phase != OVER:
@@ -75,6 +78,7 @@ def selfplay(
     seed: Optional[int],
     rules: RuleConfig,
     workers: Optional[int] = None,
+    opening_plies: int = DEFAULT_OPENING_PLIES,
 ) -> None:
     wins = {a_name + " (A)": 0, b_name + " (B)": 0, "draw": 0}
     turns, started = 0, time.perf_counter()
@@ -82,11 +86,11 @@ def selfplay(
     max_workers = min(games, workers or os.cpu_count() or 1)
 
     if max_workers <= 1:
-        results = (play_single_game(g, a_name, b_name, seed, rules) for g in range(games))
+        results = (play_single_game(g, a_name, b_name, seed, rules, opening_plies) for g in range(games))
     else:
         with ProcessPoolExecutor(max_workers=max_workers) as executor:
             futures = [
-                executor.submit(play_single_game, g, a_name, b_name, seed, rules)
+                executor.submit(play_single_game, g, a_name, b_name, seed, rules, opening_plies)
                 for g in range(games)
             ]
             results = (f.result() for f in as_completed(futures))
@@ -112,7 +116,8 @@ def selfplay(
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="quoridor", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bot", default="greedy", choices=["random", "greedy", "minimax"])
+    ap.add_argument("--bot", default="greedy", choices=list(AGENTS),
+                    help="terminal opponent (learning is listed only when torch is installed)")
     ap.add_argument("--seat", type=int, default=1, choices=[1, 2], help="your seat (1 moves first)")
     ap.add_argument("--reveal", action="store_true", help="draw the board without fog")
     ap.add_argument("--fog", action="store_true", help="enable fog of war (default: classic Quoridor)")
@@ -120,11 +125,17 @@ def main(argv=None) -> None:
     ap.add_argument("--selfplay", nargs=2, metavar=("BOT_A", "BOT_B"))
     ap.add_argument("--workers", type=int, default=None, help="number of parallel processes (default: CPU count)")
     ap.add_argument("--games", type=int, default=20)
+    ap.add_argument("--opening-plies", type=int, default=DEFAULT_OPENING_PLIES,
+                    help="random pawn moves before the agents take over (0 = standard start)")
     ap.add_argument("--seed", type=int, default=None)
     args = ap.parse_args(argv)
     rules = RuleConfig(fog_of_war=args.fog, choose_start=args.choose_start)
     if args.selfplay:
-        selfplay(args.selfplay[0], args.selfplay[1], args.games, args.seed, rules, args.workers)
+        for name in args.selfplay:
+            if name not in AGENTS:
+                ap.error(f"unknown agent {name!r}; choose from {', '.join(AGENTS)}")
+        selfplay(args.selfplay[0], args.selfplay[1], args.games, args.seed, rules, args.workers,
+                 args.opening_plies)
     else:
         play_human(args.bot, args.seat - 1, args.reveal, args.seed, rules)
 
