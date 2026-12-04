@@ -172,8 +172,11 @@ class MinimaxAgent(BeliefAgent):
     def __init__(self, depth: int = 2, rules: Optional[RuleConfig] = None):
         super().__init__(rules)
         self.depth = depth
+        self.nodes = 0          # positions searched for the last move (for the analysis)
+        self.root_size = None   # actions considered at the root for the last move
 
     def act(self, obs: Dict) -> int:
+        self.nodes, self.root_size = 0, None
         legal = legal_from_mask(obs["action_mask"])
         if obs["phase"] == SETUP:
             a = self._setup_action(obs)
@@ -185,6 +188,7 @@ class MinimaxAgent(BeliefAgent):
         root += [a for a in _candidate_walls(s, me) if a in legal_set]
         if not root:
             return legal[0]
+        self.root_size = len(root)
 
         best, best_val = root[0], -float("inf")
         alpha, beta = -float("inf"), float("inf")
@@ -207,6 +211,7 @@ class MinimaxAgent(BeliefAgent):
         return self._order(s, moves + _candidate_walls(s, p))
 
     def _search(self, s: GameState, depth: int, alpha: float, beta: float, root: int) -> float:
+        self.nodes += 1
         if s.is_over:
             if s.winner is None:
                 return 0.0
@@ -239,12 +244,18 @@ class MinimaxAgent(BeliefAgent):
 #CEM & GO AGENT IMPORTS
 from .cem_mcts_agent import MCTSAgent
 
-AGENTS = {"random": RandomAgent, "greedy": GreedyAgent, "minimax": MinimaxAgent, "mcts": MCTSAgent} # "learning":LearningAgent} #PLACEHOLDER NAME FOR LEARNING AGENT _ GO TO CONFIRM
+AGENTS = {"random": RandomAgent, "greedy": GreedyAgent, "minimax": MinimaxAgent, "mcts": MCTSAgent}
+
+try:  # the learning agent needs torch; the rest of the package does not
+    from .go_learning_agent import LearningAgent
+    AGENTS["learning"] = LearningAgent
+except ImportError:
+    pass
 
 
 def make_agent(name: str, seed: Optional[int] = None, **kwargs) -> Agent:
-    if name in ("random", "mcts"): #SEED IMPLEMENTATION FOR RANDOM & MCTS
-        return AGENTS[name](seed=seed, **kwargs)
     if name not in AGENTS:
         raise ValueError(f"unknown agent {name!r}; choose from {sorted(AGENTS)}")
+    if name in ("random", "mcts", "learning"): #SEED IMPLEMENTATION FOR RANDOM, MCTS & LEARNING
+        return AGENTS[name](seed=seed, **kwargs)
     return AGENTS[name](**kwargs)

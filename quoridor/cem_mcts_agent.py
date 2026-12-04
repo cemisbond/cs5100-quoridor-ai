@@ -76,12 +76,15 @@ class MCTSAgent(BeliefAgent):
         self.determinize_fog = determinize_fog
         # RNG
         self.rng = random.Random(seed)
+        self.nodes = 0          # tree nodes created for the last move (for the analysis)
+        self.root_size = None   # actions considered at the root for the last move
     
     def seed(self, seed: int) -> None:
         self.rng.seed(seed)
 
     #Action - Select an Action
     def act(self, obs: Dict) -> int:
+        self.nodes, self.root_size = 0, None
         legal = legal_from_mask(obs["action_mask"])
         if len(legal) == 1:
             return legal[0]
@@ -94,6 +97,7 @@ class MCTSAgent(BeliefAgent):
         base_state = self._belief_state(obs)
         legal_set = set(legal)
         root_actions = self.pruned_actions(base_state, legal_set)
+        self.root_size = len(root_actions)
 
         if not root_actions:
             return legal[0]
@@ -246,6 +250,7 @@ class MCTSAgent(BeliefAgent):
                 untried_actions=next_actions,
             )
             node.children.append(child)
+            self.nodes += 1
             return child
         return node
     

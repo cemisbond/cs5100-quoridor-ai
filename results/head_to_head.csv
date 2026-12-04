@@ -1,0 +1,7 @@
+pairing,agent,games,wins,draws,win %,95% CI,win % 1st,win % 2nd,avg plies
+baseline vs mcts,baseline,100,70,0,70.0,60.4-78.1,74.0,66.0,65.0
+baseline vs mcts,mcts,100,30,0,30.0,21.9-39.6,34.0,26.0,65.0
+baseline vs rl,baseline,100,100,0,100.0,96.3-100.0,100.0,100.0,47.7
+baseline vs rl,rl,100,0,0,0.0,0.0-3.7,0.0,0.0,47.7
+mcts vs rl,mcts,100,97,2,97.0,91.5-99.0,96.0,98.0,117.1
+mcts vs rl,rl,100,1,2,1.0,0.2-5.4,0.0,2.0,117.1

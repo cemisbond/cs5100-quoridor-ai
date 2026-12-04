@@ -1,0 +1,7 @@
+pairing,agent,moves,mean ms,median ms,p95 ms,nodes/move,legal,considered,reduction %,b*
+baseline vs mcts,baseline,3158,33.9,9.4,114.5,37.6,78.8,10.0,87.3,5.65
+baseline vs mcts,mcts,3138,"2,069.4","1,705.7","4,968.4",495.9,56.5,8.7,84.7,-
+baseline vs rl,baseline,2310,25.7,11.1,93.3,34.2,79.5,10.0,87.4,5.37
+baseline vs rl,rl,2260,3.8,3.3,7.2,1,82.2,7.8,90.5,-
+mcts vs rl,mcts,5779,"1,272.3",843.6,"4,451.7",492.7,30.7,5.8,81.0,-
+mcts vs rl,rl,5731,3.6,3.0,7.7,1,45.5,5.8,87.2,-

@@ -2,3 +2,5 @@ OLD_COPY/
 
 __pycache__/
 *.pyc
+
+results/games/
