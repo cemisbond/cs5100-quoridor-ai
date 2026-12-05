@@ -110,10 +110,6 @@ def home_row(player: int) -> int:
 def goal_row(player: int) -> int:
     return N - 1 if player == 0 else 0
 
-
-def cell_index(x: int, y: int) -> int:
-    return y * N + x
-
 def move_action(x: int, y: int) -> int:
     return y * N + x
 

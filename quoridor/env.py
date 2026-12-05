@@ -48,10 +48,11 @@ def canonicalize_observation(obs: Dict) -> Dict:
     return out
 
 
-def observation_planes(obs: Dict):
+def observation_planes(obs: Dict, max_walls: int = 10):
     """Encode an observation as NUM_PLANES x 9 x 9 (numpy float32 if available)."""
     planes = [[[0.0] * N for _ in range(N)] for _ in range(NUM_PLANES)]
     board = obs["board"]
+    denom = float(max(max_walls, 1))
     for y in range(N):
         for x in range(N):
             v = board[y][x]
@@ -65,8 +66,8 @@ def observation_planes(obs: Dict):
         for cx in range(N - 1):
             planes[3][cy][cx] = float(obs["h_walls"][cy][cx])
             planes[4][cy][cx] = float(obs["v_walls"][cy][cx])
-    own = obs["walls_left"] / 10.0
-    opp = obs["opponent_walls_left"] / 10.0
+    own = obs["walls_left"] / denom
+    opp = obs["opponent_walls_left"] / denom
     setup = 1.0 if obs["phase"] == SETUP else 0.0
     for y in range(N):
         for x in range(N):

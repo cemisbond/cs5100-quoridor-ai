@@ -26,10 +26,11 @@ def str_to_cell(text: str) -> Cell:
     if len(t) < 2 or t[0] not in COLS or not t[1:].isdigit():
         raise ValueError(f"not a cell: {text!r}")
     x, y = COLS.index(t[0]), int(t[1:]) - 1
+    if not (0 <= x < N):
+        raise ValueError(f"column out of range: {text!r}")
     if not (0 <= y < N):
         raise ValueError(f"row out of range: {text!r}")
     return (x, y)
-
 
 def action_to_str(a: int) -> str:
     if is_move_action(a):

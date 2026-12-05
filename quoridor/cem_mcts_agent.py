@@ -4,9 +4,9 @@ import random
 from typing import Dict, List, Optional, Set
 
 from .engine import (
-    N, NUM_CELLS, SETUP, UNREACHABLE, WN, Cell, GameState, RuleConfig,
-    action_cell, home_row, is_move_action, path_edges, wall_action, walls_cutting_edge, move_action,
+    N, SETUP, UNREACHABLE, GameState, RuleConfig, home_row, move_action,
 )
+
 from .base_agents import BeliefAgent, _candidate_walls, legal_from_mask
 
 
@@ -60,7 +60,7 @@ class MCTSAgent(BeliefAgent):
         time_limit: Optional[float] = None,  # Time Limit - Initially turned off, potential use for improvement
         exploration: float = 0.5, #math.sqrt(1.8),   # Exploration Constant - Initially sqrt of 2, similar to PS4
         rollout_depth: int = 16,             # Max plies simulated per rollout before cutoff
-        rollout_epsilon: float = 0.05,        # 20% chance of random move/wall vs 80% shortest-path step
+        rollout_epsilon: float = 0.05,       # 5% chance of random move/wall vs 95% shortest-path step
         rules: Optional[RuleConfig] = None,  # Manual Rule Set
         seed: Optional[int] = None,          # Manual RNG Seed Set
         determinize_fog: bool = True,        # Toggle per-iteration opponent sampling under Fog of War
@@ -116,11 +116,6 @@ class MCTSAgent(BeliefAgent):
             else None
         )
 
-        deadline = (
-            (time.perf_counter() + self.time_limit)
-            if self.time_limit is not None
-            else None
-        )
         #Iterations
         iterations = 0
         while not self.budget_check(iterations, deadline):

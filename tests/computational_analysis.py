@@ -61,7 +61,7 @@ def stats_for(name, moves):
         row["legal"] = mean(m["legal"] for m in searched)
         row["considered"] = mean(m["considered"] for m in searched)
         row["reduction %"] = 100 * (1 - row["considered"] / row["legal"])
-        if name == "baseline":
+        if name in ("baseline", "minimax"):
             row["b*"] = effective_branching_factor(row["nodes/move"], MINIMAX_DEPTH)
     return row
 
@@ -108,7 +108,7 @@ def main():
     if plt is None or args.no_plots:
         return
     names = [s["agent"] for s in summary]
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.8))
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4))
 
     axes[0].bar(names, [s["mean ms"] for s in summary], color="#2a6fb0")
     axes[0].set_yscale("log")

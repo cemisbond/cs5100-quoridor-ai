@@ -16,7 +16,7 @@ import pytest  # noqa: E402
 
 from quoridor import GreedyAgent, MCTSAgent, MinimaxAgent, RandomAgent  # noqa: E402
 from quoridor.go_learning_agent import DEFAULT_CHECKPOINT, LearningAgent  # noqa: E402
-from x_match_utils import play_match  # noqa: E402
+from match_utils import play_match  # noqa: E402
 
 GAMES = 10
 

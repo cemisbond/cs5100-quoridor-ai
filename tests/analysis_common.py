@@ -25,17 +25,36 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_DIR)
-
-from quoridor.base_agents import AGENTS  # noqa: E402
-from quoridor.engine import OVER, GameState, RuleConfig, is_wall_action  # noqa: E402
-from quoridor.selfplay import play_opening  # noqa: E402
-
 RESULTS_DIR = os.path.join(REPO_DIR, "results")
 GAMES_DIR = os.path.join(RESULTS_DIR, "games")
 
+
+from quoridor.base_agents import AGENTS  
+from quoridor.engine import OVER, GameState, RuleConfig, is_wall_action  # noqa: E402
+from quoridor.selfplay import play_opening  # noqa: E402
+
 # name used in the report -> name in AGENTS
-AGENT_NAMES = {"baseline": "minimax", "mcts": "mcts", "rl": "learning", "greedy": "greedy", "random": "random"}
-PAIRINGS = [("baseline", "mcts"), ("baseline", "rl"), ("mcts", "rl")]
+AGENT_NAMES = {
+    "minimax": "minimax",
+    "mcts": "mcts",
+    "learning": "learning",
+    "greedy": "greedy",
+    "random": "random",
+    "baseline": "minimax",   
+    "rl": "learning",        
+}
+
+PAIRINGS = [
+    ("minimax", "random"),
+    ("minimax", "greedy"),
+    ("mcts", "random"),
+    ("mcts", "greedy"),
+    ("mcts", "minimax"),
+    ("learning", "random"),
+    ("learning", "greedy"),
+    ("learning", "minimax"),
+    ("learning", "mcts"),
+]
 
 
 def make_agent(name, seed, rules):
@@ -134,7 +153,7 @@ def make_parser(description):
     ap = argparse.ArgumentParser(description=description)
     ap.add_argument("--games", type=int, default=100, help="games per pairing (proposal: 100)")
     ap.add_argument("--pairings", nargs="*", metavar="A:B",
-                    help="e.g. baseline:mcts rl:greedy (names: baseline, mcts, rl, greedy, random)")
+                    help="e.g. mcts:minimax learning:greedy (names: minimax, mcts, learning, greedy, random)")
     ap.add_argument("--workers", type=int, default=None, help="parallel processes (default: all CPUs)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--opening-plies", type=int, default=2, help="random pawn moves at the start")

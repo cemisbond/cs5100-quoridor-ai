@@ -242,9 +242,11 @@ class MinimaxAgent(BeliefAgent):
         return score
 
 #CEM & GO AGENT IMPORTS
+
 from .cem_mcts_agent import MCTSAgent
 
 AGENTS = {"random": RandomAgent, "greedy": GreedyAgent, "minimax": MinimaxAgent, "mcts": MCTSAgent}
+
 
 try:  # the learning agent needs torch; the rest of the package does not
     from .go_learning_agent import LearningAgent
