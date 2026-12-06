@@ -28,10 +28,8 @@ sys.path.insert(0, REPO_DIR)
 RESULTS_DIR = os.path.join(REPO_DIR, "results")
 GAMES_DIR = os.path.join(RESULTS_DIR, "games")
 
-
-from quoridor.base_agents import AGENTS  
-from quoridor.engine import OVER, GameState, RuleConfig, is_wall_action  # noqa: E402
-from quoridor.selfplay import play_opening  # noqa: E402
+from quoridor.engine import OVER, GameState, RuleConfig, is_wall_action
+from quoridor.util import AGENTS, play_opening
 
 # name used in the report -> name in AGENTS
 AGENT_NAMES = {
@@ -58,12 +56,13 @@ PAIRINGS = [
 
 
 def make_agent(name, seed, rules):
-    agent_cls = AGENTS[AGENT_NAMES[name]]
-    if name == "baseline":
+    canonical = AGENT_NAMES[name]
+    agent_cls = AGENTS[canonical]
+    if canonical == "minimax":
         return agent_cls(depth=2, rules=rules)
-    if name in ("mcts", "rl"):
+    if canonical in ("mcts", "learning"):
         return agent_cls(seed=seed, rules=rules)
-    if name == "random":
+    if canonical == "random":
         return agent_cls(seed=seed)
     return agent_cls(rules=rules)
 
@@ -110,34 +109,42 @@ def play_game(game_idx, a, b, seed, fog, opening_plies):
 
 def get_games(a, b, args):
     """Load the saved games for a pairing, or play them (in parallel) and save them."""
+    if args.games <= 0:
+        return []
+
     name = f"{a}_vs_{b}_n{args.games}_s{args.seed}_o{args.opening_plies}{'_fog' if args.fog else ''}.jsonl"
     path = os.path.join(GAMES_DIR, name)
 
     if os.path.exists(path) and not args.fresh:
         print(f"loading saved games: results/games/{name}")
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return [json.loads(line) for line in f]
 
     workers = min(args.games, args.workers or os.cpu_count() or 1)
     print(f"playing {a} vs {b}: {args.games} games on {workers} workers ...", flush=True)
     start = time.time()
     games = []
-    with ProcessPoolExecutor(max_workers=workers) as executor:
-        futures = [executor.submit(play_game, g, a, b, args.seed, args.fog, args.opening_plies)
-                   for g in range(args.games)]
-        for f in as_completed(futures):
-            games.append(f.result())
+    if workers <= 1:
+        for g in range(args.games):
+            games.append(play_game(g, a, b, args.seed, args.fog, args.opening_plies))
             if len(games) % 10 == 0:
                 print(f"  {len(games)}/{args.games} done", flush=True)
+    else:
+        with ProcessPoolExecutor(max_workers=workers) as executor:
+            futures = [executor.submit(play_game, g, a, b, args.seed, args.fog, args.opening_plies)
+                       for g in range(args.games)]
+            for f in as_completed(futures):
+                games.append(f.result())
+                if len(games) % 10 == 0:
+                    print(f"  {len(games)}/{args.games} done", flush=True)
     games.sort(key=lambda g: g["game"])
 
     os.makedirs(GAMES_DIR, exist_ok=True)
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         for g in games:
             f.write(json.dumps(g) + "\n")
     print(f"  finished in {time.time() - start:.0f}s")
     return games
-
 
 def load_all(args):
     """{(a, b): [games]} for every pairing."""
@@ -210,6 +217,9 @@ def get_pyplot():
 
 
 def save_plot(fig, filename):
+    os.makedirs(RESULTS_DIR, exist_ok=True)
     fig.tight_layout()
     fig.savefig(os.path.join(RESULTS_DIR, filename), dpi=150)
+    import matplotlib.pyplot as plt
+    plt.close(fig)
     print(f"saved results/{filename}")

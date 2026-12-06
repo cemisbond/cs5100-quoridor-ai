@@ -2,14 +2,14 @@
 2. Computational Comparison (proposal p.5)
 
 For each agent:
-    - time per move (mean, median, 95th percentile) in ms
-    - nodes expanded per decision
+- time per move (mean, median, 95th percentile) in ms
+- nodes expanded per decision
         minimax: positions searched (calls to _search)
         mcts:    tree nodes created in the expansion step
         rl:      1 (one forward pass of the network)
-    - branching factor reduction: legal actions vs the actions the agent actually
+- branching factor reduction: legal actions vs the actions the agent actually
       looks at after pruning (pawn moves + walls that cut the opponent's path)
-    - effective branching factor b* for minimax (Russell & Norvig): the b where
+- effective branching factor b* for minimax (Russell & Norvig): the b where
       b + b^2 + ... + b^depth = nodes searched
 
 Note: with --workers > 1 the games share the CPU, so for clean timings run
@@ -27,6 +27,9 @@ from analysis_common import get_pyplot, load_all, make_parser, moves_of, print_t
 
 MINIMAX_DEPTH = 2
 
+COLUMNS = ["agent", "moves", "mean ms", "median ms", "p95 ms", "nodes/move",
+           "legal", "considered", "reduction %", "b*"]
+
 
 def effective_branching_factor(nodes, depth):
     # find b with b + b^2 + ... + b^depth = nodes, by binary search
@@ -41,6 +44,9 @@ def effective_branching_factor(nodes, depth):
 
 
 def stats_for(name, moves):
+    if not moves:
+        return {c: (name if c == "agent" else (0 if c == "moves" else None)) for c in COLUMNS}
+
     times = sorted(1000 * m["think"] for m in moves)
     searched = [m for m in moves if m["considered"] is not None]   # skips forced / setup moves
 
@@ -66,10 +72,6 @@ def stats_for(name, moves):
     return row
 
 
-COLUMNS = ["agent", "moves", "mean ms", "median ms", "p95 ms", "nodes/move",
-           "legal", "considered", "reduction %", "b*"]
-
-
 def as_text(row):
     out = []
     for c in COLUMNS:
@@ -77,7 +79,7 @@ def as_text(row):
         if v is None:
             out.append("-")
         elif isinstance(v, float):
-            out.append(f"{v:,.2f}" if c == "b*" else f"{v:,.1f}")
+            out.append(f"{v:,.2f}" if c in ("b*", "mean ms", "median ms", "p95 ms") else f"{v:,.1f}")
         else:
             out.append(str(v))
     return out
@@ -110,7 +112,7 @@ def main():
     names = [s["agent"] for s in summary]
     fig, axes = plt.subplots(1, 3, figsize=(14, 4))
 
-    axes[0].bar(names, [s["mean ms"] for s in summary], color="#2a6fb0")
+    axes[0].bar(names, [s["mean ms"] or 0 for s in summary], color="#2a6fb0")
     axes[0].set_yscale("log")
     axes[0].set_title("Time per move (ms, log scale)")
 
@@ -119,9 +121,14 @@ def main():
     axes[1].set_title("Nodes expanded per move")
 
     x = range(len(names))
-    axes[2].bar([i - 0.2 for i in x], [s["legal"] for s in summary], 0.4, color="#bbbbbb", label="legal")
-    axes[2].bar([i + 0.2 for i in x], [s["considered"] or 0 for s in summary], 0.4, color="#3d9970",
-                label="considered")
+    axes[2].bar([i - 0.2 for i in x], [s["legal"] or 0 for s in summary], 0.4, color="#bbbbbb", label="legal")
+    axes[2].bar(
+        [i + 0.2 for i in x],
+        [s["considered"] if s["considered"] is not None else float("nan") for s in summary],
+        0.4,
+        color="#3d9970",
+        label="considered",
+    )
     axes[2].set_xticks(list(x))
     axes[2].set_xticklabels(names)
     axes[2].set_title("Branching factor at the root")

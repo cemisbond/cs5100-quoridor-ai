@@ -1,17 +1,13 @@
 import math
-import time
 import random
+import time
 from typing import Dict, List, Optional, Set
 
-from .engine import (
-    N, SETUP, UNREACHABLE, GameState, RuleConfig, home_row, move_action,
-)
-
 from .base_agents import BeliefAgent, _candidate_walls, legal_from_mask
+from .engine import (N, SETUP, UNREACHABLE, GameState, RuleConfig, home_row, move_action)
 
 
 class MCTSNode:
-     
     # Memory optimization: fixed attribute layout (no per-instance __dict__)
     __slots__ = (
         "parent",
@@ -22,6 +18,7 @@ class MCTSNode:
         "wins",
         "visits",
     )
+
     def __init__(
         self,
         action: Optional[int] = None,
@@ -30,7 +27,7 @@ class MCTSNode:
         untried_actions: Optional[List[int]] = None,
     ) -> None:
         self.parent = parent
-        self.action = action  
+        self.action = action
         self.player = player  # Player ID (0 or 1) who executed `action`
         self.children: List["MCTSNode"] = []
         self.untried_actions: List[int] = (
@@ -42,8 +39,8 @@ class MCTSNode:
 
     def ucb_tree(self, exploration: float) -> "MCTSNode":
         """
-            UCB Rule applied as such:
-            argmax (child.wins / child.visits) + exploration * sqrt(ln(parent.visits) / child.visits)
+        UCB Rule applied as:
+        argmax (child.wins / child.visits) + exploration * sqrt(ln(parent.visits) / child.visits)
         """
         log_parent_visits = math.log(self.visits)
         return max(
@@ -53,14 +50,15 @@ class MCTSNode:
         )
 
 class MCTSAgent(BeliefAgent):
-    
+    name = "mcts"
+
     def __init__(
         self,
-        iterations: int = 512,               # Simulation Count per move - initial test value 100
-        time_limit: Optional[float] = None,  # Time Limit - Initially turned off, potential use for improvement
-        exploration: float = 0.5, #math.sqrt(1.8),   # Exploration Constant - Initially sqrt of 2, similar to PS4
-        rollout_depth: int = 16,             # Max plies simulated per rollout before cutoff
-        rollout_epsilon: float = 0.05,       # 5% chance of random move/wall vs 95% shortest-path step
+        iterations: int = 1500,              # Simulation count per move
+        time_limit: Optional[float] = None,  # Optional per-move time cap (seconds)
+        exploration: float = 0.5,           # UCB exploration constant
+        rollout_depth: int = 0,              # 0 = direct heuristic leaf eval; >0 = truncated rollout plies
+        rollout_epsilon: float = 0.15,       # Random move/wall rate when rollout_depth > 0
         rules: Optional[RuleConfig] = None,  # Manual Rule Set
         seed: Optional[int] = None,          # Manual RNG Seed Set
         determinize_fog: bool = True,        # Toggle per-iteration opponent sampling under Fog of War
@@ -78,11 +76,11 @@ class MCTSAgent(BeliefAgent):
         self.rng = random.Random(seed)
         self.nodes = 0          # tree nodes created for the last move (for the analysis)
         self.root_size = None   # actions considered at the root for the last move
-    
+
     def seed(self, seed: int) -> None:
         self.rng.seed(seed)
 
-    #Action - Select an Action
+    # Action - Select an Action
     def act(self, obs: Dict) -> int:
         self.nodes, self.root_size = 0, None
         legal = legal_from_mask(obs["action_mask"])
@@ -91,7 +89,6 @@ class MCTSAgent(BeliefAgent):
 
         if obs["phase"] == SETUP:
             a = self._setup_action(obs)
-            # RNG if no other action
             return a if a in legal else self.rng.choice(legal)
 
         base_state = self._belief_state(obs)
@@ -116,7 +113,7 @@ class MCTSAgent(BeliefAgent):
             else None
         )
 
-        #Iterations
+        # Iterations
         iterations = 0
         while not self.budget_check(iterations, deadline):
             node = root
@@ -144,16 +141,16 @@ class MCTSAgent(BeliefAgent):
             iterations += 1
 
         if not root.children:
-            return root_actions[0]
+            return legal[0]
 
         max_child = max(root.children, key=lambda c: c.visits)
         return max_child.action
-    
+
     def budget_check(self, it: int, deadline: Optional[float]) -> bool:
         if deadline is not None:
             return it > 0 and time.perf_counter() >= deadline
         return it >= self.iterations
-    
+
     def belief_state_sample(self, obs: Dict, base_state: GameState) -> GameState:
         state = base_state.copy()
         board = obs["board"]
@@ -175,14 +172,12 @@ class MCTSAgent(BeliefAgent):
             for x, y in hidden
         ]
 
-        # RNG
         state.pos[opp] = self.rng.choices(hidden, weights=weights, k=1)[0]
         return state
 
     def pruned_actions(
         self, state: GameState, legal_set: Optional[Set[int]] = None
     ) -> List[int]:
-        """Return legal pawn moves plus walls that directly cut the opponent's shortest path."""
         p = state.current
         opp_pos = state.pos[1 - p]
         moves = [
@@ -191,15 +186,20 @@ class MCTSAgent(BeliefAgent):
             if (x, y) != opp_pos
         ]
         walls = _candidate_walls(state, p)
-        actions = moves + walls
+
+        dist = state.distance_field(p)
+        moves.sort(key=lambda a: dist[a], reverse=True)
+        self.rng.shuffle(walls)
+
+        actions = walls + moves
         if legal_set is not None:
             actions = [a for a in actions if a in legal_set]
 
-        # RNG: Shuffle candidate actions in-place so `expansion` pops them in random order
-        self.rng.shuffle(actions)
         return actions
-    
-    ##MCTS ITERATION PHASES
+
+    # -----------------------------------------------------------------------
+    # MCTS Iteration Phases
+    # -----------------------------------------------------------------------
 
     # PHASE 1 - SELECTION
     def selection(
@@ -235,9 +235,7 @@ class MCTSAgent(BeliefAgent):
 
             mover = state.current
             state.step(action, validate=False)
-            next_actions = (
-                [] if state.is_over else self.pruned_actions(state)
-            )
+            next_actions = [] if state.is_over else self.pruned_actions(state)
             child = MCTSNode(
                 action=action,
                 parent=node,
@@ -248,10 +246,9 @@ class MCTSAgent(BeliefAgent):
             self.nodes += 1
             return child
         return node
-    
-    #PHASE 3 - ROLLOUT
-    def rollout(self, state: GameState) -> None:
 
+    # PHASE 3 - ROLLOUT
+    def rollout(self, state: GameState) -> None:
         for _ in range(self.rollout_depth):
             if state.is_over:
                 break
@@ -259,7 +256,6 @@ class MCTSAgent(BeliefAgent):
             p = state.current
             moves = [move_action(x, y) for x, y in state.pawn_moves(p)]
 
-            # RNG
             if moves and self.rng.random() > self.rollout_epsilon:
                 dist = state.distance_field(p)
                 best_move = min(moves, key=lambda a: dist[a])
@@ -271,38 +267,39 @@ class MCTSAgent(BeliefAgent):
                 pool = moves + walls
                 if not pool:
                     break
-                # RNG
                 state.step(self.rng.choice(pool), validate=False)
 
+    # PHASE 3 - ROLLOUT EVALUATION
     def rollout_evaluation(self, state: GameState) -> float:
         if state.is_over:
             if state.winner == 0:
-                return 1
+                return 1.0
             if state.winner == 1:
-                return 0
+                return 0.0
             return 0.5
 
         d0 = state.path_length(0)
         d1 = state.path_length(1)
         if d0 >= UNREACHABLE:
-            return 0
+            return 0.0
         if d1 >= UNREACHABLE:
-            return 1
+            return 1.0
 
         wall_weight = 0.15
         path_advantage = d1 - d0
         wall_advantage = wall_weight * (state.walls_left[0] - state.walls_left[1])
-        diff = path_advantage + wall_advantage
+        tempo = 0.5 if state.current == 0 else -0.5
+        diff = path_advantage + wall_advantage + tempo
 
         sigmoid_slope = -0.5
         return 1.0 / (1.0 + math.exp(sigmoid_slope * diff))
 
-    #PHASE 4 - BACKUP
+    # PHASE 4 - BACKUP
     def backup(self, node: Optional[MCTSNode], reward_p0: float) -> None:
         while node is not None:
             node.visits += 1
             if node.player == 0:
                 node.wins += reward_p0
             else:
-                node.wins += 1 - reward_p0
+                node.wins += 1.0 - reward_p0
             node = node.parent
