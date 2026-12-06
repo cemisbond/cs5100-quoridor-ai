@@ -229,6 +229,7 @@ class LearningAgent(BeliefAgent):
     @torch.no_grad()
     def act(self, obs: Dict) -> int:
         self.nodes, self.root_size = 0, None
+        self.last_value, self.last_policy = None, None
         legal = legal_from_mask(obs["action_mask"])
         if len(legal) == 1:
             return legal[0]
@@ -538,7 +539,9 @@ class PPOTrainer:
             # keep a copy after each stage, since a later stage can make it worse
             # (the minimax stage learned a trick that only works on depth 1, and
             # self-play made it worse) - we evaluate these and pick the best one
-            self.save(out_path.replace(".pt", f"_{stage}.pt"))
+            stem, ext = os.path.splitext(out_path)
+            self.save(f"{stem}_{stage}{ext or '.pt'}")
+            
             self.save_to_pool()
 
     def save(self, path: str):
@@ -555,8 +558,7 @@ class PPOTrainer:
 
 def evaluate(checkpoint: str, opponent: str, games: int = 20, seed: int = 0) -> Dict:
     """Trained agent (best action) vs another agent, 2 random opening moves per game."""
-    from .base_agents import make_agent
-    from .selfplay import play_opening
+    from .util import make_agent, play_opening
 
     wins = losses = draws = walls = 0
     think = 0.0

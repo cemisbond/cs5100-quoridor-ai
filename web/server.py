@@ -44,9 +44,10 @@ REPO_DIR = os.path.dirname(WEB_DIR)
 if REPO_DIR not in sys.path:
     sys.path.insert(0, REPO_DIR)   # import the local package without installing it
 
-from quoridor.base_agents import AGENTS, Agent, make_agent  # noqa: E402
+from quoridor.base_agents import Agent
 from quoridor.engine import GameState, IllegalActionError, RuleConfig  # noqa: E402
 from quoridor.notation import action_to_str  # noqa: E402
+from .util import AGENTS, make_agent
 
 # Display names for the opponent menu. Agents missing here (for example a
 # learning agent added to AGENTS later) still appear, under their key.

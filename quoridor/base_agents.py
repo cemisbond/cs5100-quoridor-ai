@@ -20,7 +20,7 @@ from typing import Dict, List, Optional
 
 from .engine import (
     N, NUM_CELLS, SETUP, UNREACHABLE, WN, Cell, GameState, RuleConfig,
-    action_cell, home_row, is_move_action, path_edges, wall_action, walls_cutting_edge,
+    action_cell, home_row, is_move_action, wall_action, walls_cutting_edge,
 )
 
 def legal_from_mask(mask: List[bool]) -> List[int]:
@@ -123,16 +123,16 @@ def _candidate_walls(s: GameState, mover: int) -> List[int]:
     """Legal walls that cut the opponent's current shortest path."""
     if s.walls_left[mover] <= 0:
         return []
-    path = s.shortest_path(1 - mover)
-    if path is None:
+    paths = s._paths_edges()
+    opp_edges = paths[1 - mover]
+    if opp_edges is None:
         return []
     out = set()
-    for e in path_edges(path):
+    for e in opp_edges:
         for o, cx, cy in walls_cutting_edge(e):
-            if s.wall_is_legal(o, cx, cy, mover):
+            if s.wall_is_legal(o, cx, cy, mover, paths=paths):
                 out.add(wall_action(o, cx, cy))
     return sorted(out)
-
 
 class GreedyAgent(BeliefAgent):
     name = "greedy"
@@ -241,23 +241,3 @@ class MinimaxAgent(BeliefAgent):
         score += 0.5 if s.current == root else -0.5   # tempo
         return score
 
-#CEM & GO AGENT IMPORTS
-
-from .cem_mcts_agent import MCTSAgent
-
-AGENTS = {"random": RandomAgent, "greedy": GreedyAgent, "minimax": MinimaxAgent, "mcts": MCTSAgent}
-
-
-try:  # the learning agent needs torch; the rest of the package does not
-    from .go_learning_agent import LearningAgent
-    AGENTS["learning"] = LearningAgent
-except ImportError:
-    pass
-
-
-def make_agent(name: str, seed: Optional[int] = None, **kwargs) -> Agent:
-    if name not in AGENTS:
-        raise ValueError(f"unknown agent {name!r}; choose from {sorted(AGENTS)}")
-    if name in ("random", "mcts", "learning"): #SEED IMPLEMENTATION FOR RANDOM, MCTS & LEARNING
-        return AGENTS[name](seed=seed, **kwargs)
-    return AGENTS[name](**kwargs)

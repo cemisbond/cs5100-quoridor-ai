@@ -7,8 +7,6 @@ Walls use the lower-left cell of the 2x2 block around the wall's centre plus
 columns e and f.
 """
 
-from __future__ import annotations
-
 from .engine import (
     H, N, V, WN, Cell, action_cell, action_wall, is_move_action, move_action, wall_action,
 )
@@ -48,21 +46,3 @@ def str_to_action(text: str) -> int:
         return wall_action(H if t[-1] == "h" else V, cx, cy)
     x, y = str_to_cell(t)
     return move_action(x, y)
-
-
-# ---------------------------------------------------------------------------
-# JavaScript interop (ADJUST AFTER READING THE JS SOURCE)
-#
-# Many JS Quoridor projects encode a cell as a two-digit "XY" string with
-# 1-based column and row. These helpers assume that convention and that the
-# JS row 1 is this engine's row 0. Change them once you have confirmed the
-# original's convention; parity tests should go through these two functions.
-# ---------------------------------------------------------------------------
-
-def cell_to_xy_string(cell: Cell) -> str:
-    x, y = cell
-    return f"{x + 1}{y + 1}"
-
-
-def xy_string_to_cell(text: str) -> Cell:
-    return (int(text[0]) - 1, int(text[1]) - 1)

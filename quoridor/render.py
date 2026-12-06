@@ -1,4 +1,11 @@
-"""ASCII rendering. Pass a perspective to draw the board through that player's fog."""
+"""
+ASCII Rending
+
+- Used to render the board in the terminal for testing purposes
+- Renders the board for fog of war for the active player's perspective
+- NOTE: Not used for self-play, only player testing in terminal
+
+"""
 
 from __future__ import annotations
 
@@ -10,7 +17,7 @@ from .notation import COLS
 PAWN_CHARS = "12"   # player 0 is drawn as "1", player 1 as "2"
 
 
-def render_ascii(state: GameState, perspective: Optional[int] = None) -> str:
+def render_ascii(state: GameState, perspective: Optional[int] = None, player1: str = "", player2: str = "",) -> str:
     rows, cols = 2 * N + 1, 4 * N + 1
     g = [[" "] * cols for _ in range(rows)]
 
@@ -53,7 +60,21 @@ def render_ascii(state: GameState, perspective: Optional[int] = None) -> str:
                 for r in range(2 * cy + 1, 2 * cy + 4):
                     g[r][c] = "#"
 
-    lines = ["   " + "".join(f"  {COLS[x]} " for x in range(N))]
+    width = cols + 3
+    border = "=" * width
+    fog_status = "ENABLED" if state.rules.fog_of_war else "DISABLED"
+
+    lines = [
+        border,
+        "Q  U  O  R  I  D  O  R".center(width),
+        border,
+        f"PLAYER 1: {player1}".rstrip(),
+        f"PLAYER 2: {player2}".rstrip(),
+        f"FOG OF WAR: {fog_status}",
+        "",
+        "   " + "".join(f"  {COLS[x]} " for x in range(N)),
+    ]
+
     for r in range(rows):
         label = f"{(r - 1) // 2 + 1:>2} " if r % 2 else "   "
         lines.append(label + "".join(g[r]))

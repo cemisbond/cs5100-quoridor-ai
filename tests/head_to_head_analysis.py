@@ -25,6 +25,8 @@ def main():
     # PART 1 - WIN RATE PER PAIRING
     rows = []
     for (a, b), games in all_games.items():
+        if not games:
+            continue
         n = len(games)
         avg_plies = sum(g["plies"] for g in games) / n
         draws = sum(g["winner"] is None for g in games)
@@ -35,7 +37,7 @@ def main():
 
             # A moves first when it is in seat 0, B moves first when A is in seat 1
             went_first = [g for g in games if (g["a_seat"] == 0) == (side == "A")]
-            went_second = [g for g in games if g not in went_first]
+            went_second = [g for g in games if (g["a_seat"] == 0) != (side == "A")]
             first_wins = sum(g["winner"] == side for g in went_first)
             second_wins = sum(g["winner"] == side for g in went_second)
 
@@ -53,6 +55,8 @@ def main():
     # PART 2 - OVERALL WIN RATE (all pairings an agent played in)
     totals = {}   # name -> [wins, draws, games]
     for (a, b), games in all_games.items():
+        if not games:
+            continue
         for side, name in (("A", a), ("B", b)):
             t = totals.setdefault(name, [0, 0, 0])
             t[0] += sum(g["winner"] == side for g in games)
@@ -75,11 +79,16 @@ def main():
         return
     labels, a_pct, draw_pct, b_pct = [], [], [], []
     for (a, b), games in all_games.items():
+        if not games:
+            continue
         n = len(games)
         labels.append(f"{a}\nvs\n{b}")
         a_pct.append(100 * sum(g["winner"] == "A" for g in games) / n)
         draw_pct.append(100 * sum(g["winner"] is None for g in games) / n)
         b_pct.append(100 * sum(g["winner"] == "B" for g in games) / n)
+
+    if not labels:
+        return
 
     fig, ax = plt.subplots(figsize=(2 + 1.6 * len(labels), 4))
     x = range(len(labels))
@@ -89,9 +98,9 @@ def main():
            label="second agent wins")
     for i in x:
         if a_pct[i] > 5:
-            ax.text(i, a_pct[i] / 2, f"{a_pct[i]:.0f}%", ha="center", color="white")
+            ax.text(i, a_pct[i] / 2, f"{a_pct[i]:.0f}%", ha="center", va="center", color="white")
         if b_pct[i] > 5:
-            ax.text(i, 100 - b_pct[i] / 2, f"{b_pct[i]:.0f}%", ha="center", color="white")
+            ax.text(i, 100 - b_pct[i] / 2, f"{b_pct[i]:.0f}%", ha="center", va="center", color="white")
     ax.set_xticks(list(x))
     ax.set_xticklabels(labels)
     ax.set_ylabel("% of games")

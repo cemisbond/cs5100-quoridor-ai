@@ -1,6 +1,7 @@
 """
 Quoridor rules engine: 9x9 game board, two players starting in opposite edges.
- Expanded Rule Implemention: Fog of war that prevents the player from seeing the full board. Turns the game from deterministic to stochastic.
+Expanded Rule Implementation: Fog of war that prevents the player from seeing
+the full board. Turns the game from deterministic to stochastic.
 
 Coordinates
     Cells are (x, y). x is the column 0..8 (left to right, letters a..i) and
@@ -19,9 +20,9 @@ Action encoding (NUM_ACTIONS = 209), designed for masked policies
       0 ..  80   pawn to cell (y * 9 + x); also used to pick a start cell in setup
      81 .. 144   horizontal wall at centre (cy * 8 + cx)
     145 .. 208   vertical wall at centre   (cy * 8 + cx)
-"""
 
-from __future__ import annotations
+The engine conversion from JavaScript was supported with the use of Claude.
+"""
 
 from collections import deque
 from dataclasses import asdict, dataclass
@@ -62,42 +63,52 @@ class IllegalActionError(ValueError):
 @dataclass(frozen=True)
 class RuleConfig:
     """
-    The rules indicated below are based on the standard Quoridor rules and includes the additional Fog of War (FOW) implementation and an additional optional rule for potential draws.
-
+    The rules indicated below are based on the standard Quoridor rules and
+    include the additional Fog of War (FOW) implementation and an optional
+    rule for potential draws.
     """
 
-    walls_per_player: int = 10          # The number of walls available per player - Default: 10
-    choose_start: bool = False          # Players can pick the starting cell on their home row - Default: False
-    default_start_col: Optional[int] = None  # Manual default starting column - None - center of home row (9 x 9) -  N // 2 (4 for 9, 5 for 10, 5 for 11) - If choose_start is True, agent can pick start
-    fog_of_war: bool = False             # Extended Implementation - Fog of War (FOW) - Default: False
-    home_visibility: int = 1             # FOW - initial visibility of agent's 4 home rows
-    middle_visibility: int = 0           # FOW - initial visibility of the middle row
-    enemy_visibility: int = -1           # FOW - initial visibility of the opponent's 4 rows
-    wall_vis_near: int = 2               # FOW -  change on the 4 cells touching a new wall
-    wall_vis_far: int = 1                # FOW -  change on the ring around those 4 cells
-    wall_affects_opponent: bool = True   # FOW -  the opponent loses what the placer gains
-    see_adjacent_to_pawn: bool = True    # FOW - cells next to your pawn are always visible
-    max_turns: int = 200                # Plies after start before a draw is reached - Set to 0 for no limit - Default: 200
-    last_chance: bool = False             # Optional Rule - If player 1 wins, player 2 gets one last turn, both reaching is a draw - Default: False
-                                        
-## FOW - Wall Visibility Rule
+    walls_per_player: int = 10               # Walls available per player (default: 10)
+    choose_start: bool = False               # Players pick starting cell on home row (default: False)
+    default_start_col: Optional[int] = None  # Default starting column (None -> center N // 2)
+    fog_of_war: bool = False                 # Extended Implementation - Fog of War (default: False)
+    home_visibility: int = 1                 # FOW - initial visibility of agent's 4 home rows
+    middle_visibility: int = 0               # FOW - initial visibility of the middle row
+    enemy_visibility: int = -1               # FOW - initial visibility of the opponent's 4 rows
+    wall_vis_near: int = 2                   # FOW - change on the 4 cells touching a new wall
+    wall_vis_far: int = 1                    # FOW - change on the ring around those 4 cells
+    wall_affects_opponent: bool = True       # FOW - the opponent loses what the placer gains
+    see_adjacent_to_pawn: bool = True        # FOW - cells next to your pawn are always visible
+    max_turns: int = 200                     # Plies before draw (0 = no limit, default: 200)
+    last_chance: bool = False                # If P1 wins, P2 gets one last turn (default: False)
+
+
+# FOW - Wall Visibility Rule
 def wall_visibility_footprint(orientation: int, cx: int, cy: int) -> Tuple[List[Cell], List[Cell]]:
     """Return (near_cells, far_cells) whose visibility a wall changes.
 
-    "near" is the 2x2 block touching the wall's centre
-    
+    "near" is the 2x2 block touching the wall's centre.
     "far" is the ring of 8 cells orthogonally adjacent to that block.
     """
     near = [(cx, cy), (cx + 1, cy), (cx, cy + 1), (cx + 1, cy + 1)]
-
     far = [
         (cx - 1, cy), (cx - 1, cy + 1), (cx + 2, cy), (cx + 2, cy + 1),
         (cx, cy - 1), (cx + 1, cy - 1), (cx, cy + 2), (cx + 1, cy + 2),
     ]
-
-    inside = lambda c: 0 <= c[0] < N and 0 <= c[1] < N #Check if the cell is inside the board
-
+    inside = lambda c: 0 <= c[0] < N and 0 <= c[1] < N
     return [c for c in near if inside(c)], [c for c in far if inside(c)]
+
+
+# Precomputed flat-index footprints for fast Fog of War updates
+_WALL_VIS_INDICES: List[Tuple[Tuple[int, ...], Tuple[int, ...]]] = []
+for _cy in range(WN):
+    for _cx in range(WN):
+        _near, _far = wall_visibility_footprint(H, _cx, _cy)
+        _WALL_VIS_INDICES.append((
+            tuple(y * N + x for x, y in _near),
+            tuple(y * N + x for x, y in _far),
+        ))
+
 
 # ---------------------------------------------------------------------------
 # Action and geometry helpers
@@ -109,6 +120,7 @@ def home_row(player: int) -> int:
 
 def goal_row(player: int) -> int:
     return N - 1 if player == 0 else 0
+
 
 def move_action(x: int, y: int) -> int:
     return y * N + x
@@ -235,7 +247,8 @@ class GameState:
         s.wall_slots = bytearray(self.wall_slots)
         s.block_up = bytearray(self.block_up)
         s.block_right = bytearray(self.block_right)
-        s.vis = [list(self.vis[0]), list(self.vis[1])]
+        # In classic Quoridor, visibility is never modified or read; share the reference
+        s.vis = [list(self.vis[0]), list(self.vis[1])] if self.rules.fog_of_war else self.vis
         s.current = self.current
         s.phase = self.phase
         s.turn = self.turn
@@ -289,57 +302,221 @@ class GameState:
         start = start if start is not None else self.pos[player]
         if start is None:
             return None
-        goal = goal_row(player)
+        goal = N - 1 if player == 0 else 0
         if start[1] == goal:
             return [start]
+
+        block_up = self.block_up
+        block_right = self.block_right
         parent = [-2] * NUM_CELLS
         si = start[1] * N + start[0]
         parent[si] = -1
-        dq = deque([si])
+        dq = deque((si,))
+        popleft = dq.popleft
+        append = dq.append
+
         while dq:
-            ci = dq.popleft()
-            x, y = ci % N, ci // N
-            for dx, dy in DIRECTIONS:
-                if not self.can_step(x, y, dx, dy):
-                    continue
-                ni = (y + dy) * N + x + dx
-                if parent[ni] != -2:
-                    continue
-                parent[ni] = ci
-                if y + dy == goal:
-                    path = []
-                    while ni != -1:
-                        path.append((ni % N, ni // N))
-                        ni = parent[ni]
-                    return path[::-1]
-                dq.append(ni)
+            ci = popleft()
+            x = ci % N
+            y = ci // N
+            if y < N - 1 and not block_up[ci]:
+                ni = ci + N
+                if parent[ni] == -2:
+                    parent[ni] = ci
+                    if y + 1 == goal:
+                        path = []
+                        while ni != -1:
+                            path.append((ni % N, ni // N))
+                            ni = parent[ni]
+                        return path[::-1]
+                    append(ni)
+            if y > 0 and not block_up[ci - N]:
+                ni = ci - N
+                if parent[ni] == -2:
+                    parent[ni] = ci
+                    if y - 1 == goal:
+                        path = []
+                        while ni != -1:
+                            path.append((ni % N, ni // N))
+                            ni = parent[ni]
+                        return path[::-1]
+                    append(ni)
+            if x < N - 1 and not block_right[ci]:
+                ni = ci + 1
+                if parent[ni] == -2:
+                    parent[ni] = ci
+                    append(ni)
+            if x > 0 and not block_right[ci - 1]:
+                ni = ci - 1
+                if parent[ni] == -2:
+                    parent[ni] = ci
+                    append(ni)
         return None
 
     def has_path(self, player: int) -> bool:
-        return self.shortest_path(player) is not None
+        """Goal-directed DFS checking whether `player` still has any path to their goal row."""
+        start = self.pos[player]
+        if start is None:
+            return False
+        goal = N - 1 if player == 0 else 0
+        if start[1] == goal:
+            return True
+
+        block_up = self.block_up
+        block_right = self.block_right
+        visited = bytearray(NUM_CELLS)
+        si = start[1] * N + start[0]
+        visited[si] = 1
+        stack = [si]
+        pop = stack.pop
+        append = stack.append
+
+        if player == 0:
+            # Goal is row 8: push UP last so DFS moves toward goal first
+            while stack:
+                ci = pop()
+                x = ci % N
+                y = ci // N
+                if y > 0 and not block_up[ci - N]:
+                    ni = ci - N
+                    if not visited[ni]:
+                        visited[ni] = 1
+                        append(ni)
+                if x > 0 and not block_right[ci - 1]:
+                    ni = ci - 1
+                    if not visited[ni]:
+                        visited[ni] = 1
+                        append(ni)
+                if x < N - 1 and not block_right[ci]:
+                    ni = ci + 1
+                    if not visited[ni]:
+                        visited[ni] = 1
+                        append(ni)
+                if y < N - 1 and not block_up[ci]:
+                    if y + 1 == goal:
+                        return True
+                    ni = ci + N
+                    if not visited[ni]:
+                        visited[ni] = 1
+                        append(ni)
+        else:
+            # Goal is row 0: push DOWN last so DFS moves toward goal first
+            while stack:
+                ci = pop()
+                x = ci % N
+                y = ci // N
+                if y < N - 1 and not block_up[ci]:
+                    ni = ci + N
+                    if not visited[ni]:
+                        visited[ni] = 1
+                        append(ni)
+                if x > 0 and not block_right[ci - 1]:
+                    ni = ci - 1
+                    if not visited[ni]:
+                        visited[ni] = 1
+                        append(ni)
+                if x < N - 1 and not block_right[ci]:
+                    ni = ci + 1
+                    if not visited[ni]:
+                        visited[ni] = 1
+                        append(ni)
+                if y > 0 and not block_up[ci - N]:
+                    if y - 1 == goal:
+                        return True
+                    ni = ci - N
+                    if not visited[ni]:
+                        visited[ni] = 1
+                        append(ni)
+        return False
 
     def path_length(self, player: int) -> int:
-        path = self.shortest_path(player)
-        return UNREACHABLE if path is None else len(path) - 1
+        """BFS shortest-path distance to goal row (UNREACHABLE if cut off)."""
+        start = self.pos[player]
+        if start is None:
+            return UNREACHABLE
+        goal = N - 1 if player == 0 else 0
+        if start[1] == goal:
+            return 0
+
+        block_up = self.block_up
+        block_right = self.block_right
+        dist = [-1] * NUM_CELLS
+        si = start[1] * N + start[0]
+        dist[si] = 0
+        dq = deque((si,))
+        popleft = dq.popleft
+        append = dq.append
+
+        while dq:
+            ci = popleft()
+            nd = dist[ci] + 1
+            x = ci % N
+            y = ci // N
+            if y < N - 1 and not block_up[ci]:
+                ni = ci + N
+                if dist[ni] == -1:
+                    if y + 1 == goal:
+                        return nd
+                    dist[ni] = nd
+                    append(ni)
+            if y > 0 and not block_up[ci - N]:
+                ni = ci - N
+                if dist[ni] == -1:
+                    if y - 1 == goal:
+                        return nd
+                    dist[ni] = nd
+                    append(ni)
+            if x < N - 1 and not block_right[ci]:
+                ni = ci + 1
+                if dist[ni] == -1:
+                    dist[ni] = nd
+                    append(ni)
+            if x > 0 and not block_right[ci - 1]:
+                ni = ci - 1
+                if dist[ni] == -1:
+                    dist[ni] = nd
+                    append(ni)
+        return UNREACHABLE
 
     def distance_field(self, player: int) -> List[int]:
         """Distance from every cell to the player's goal row (UNREACHABLE if cut off)."""
         dist = [UNREACHABLE] * NUM_CELLS
-        goal = goal_row(player)
-        dq = deque()
-        for x in range(N):
-            i = goal * N + x
+        goal = N - 1 if player == 0 else 0
+        base = goal * N
+        dq = deque(range(base, base + N))
+        for i in range(base, base + N):
             dist[i] = 0
-            dq.append(i)
+
+        block_up = self.block_up
+        block_right = self.block_right
+        popleft = dq.popleft
+        append = dq.append
+
         while dq:
-            ci = dq.popleft()
-            x, y = ci % N, ci // N
-            for dx, dy in DIRECTIONS:
-                if self.can_step(x, y, dx, dy):
-                    ni = (y + dy) * N + x + dx
-                    if dist[ni] == UNREACHABLE:
-                        dist[ni] = dist[ci] + 1
-                        dq.append(ni)
+            ci = popleft()
+            nd = dist[ci] + 1
+            x = ci % N
+            y = ci // N
+            if y < N - 1 and not block_up[ci]:
+                ni = ci + N
+                if dist[ni] == UNREACHABLE:
+                    dist[ni] = nd
+                    append(ni)
+            if y > 0 and not block_up[ci - N]:
+                ni = ci - N
+                if dist[ni] == UNREACHABLE:
+                    dist[ni] = nd
+                    append(ni)
+            if x < N - 1 and not block_right[ci]:
+                ni = ci + 1
+                if dist[ni] == UNREACHABLE:
+                    dist[ni] = nd
+                    append(ni)
+            if x > 0 and not block_right[ci - 1]:
+                ni = ci - 1
+                if dist[ni] == UNREACHABLE:
+                    dist[ni] = nd
+                    append(ni)
         return dist
 
     def _paths_edges(self) -> List[Optional[Set[int]]]:
@@ -351,12 +528,15 @@ class GameState:
 
     def _wall_keeps_paths(self, o: int, cx: int, cy: int, paths: List[Optional[Set[int]]]) -> bool:
         e1, e2 = wall_edges(o, cx, cy)
-        # A wall that misses both current shortest paths cannot disconnect anyone.
-        if all(ps is not None and e1 not in ps and e2 not in ps for ps in paths):
+        p0, p1 = paths
+        need0 = p0 is None or e1 in p0 or e2 in p0
+        need1 = p1 is None or e1 in p1 or e2 in p1
+        # A wall that misses a player's current shortest path cannot disconnect that player.
+        if not need0 and not need1:
             return True
         self._set_blocks(o, cx, cy, 1)
         try:
-            return self.has_path(0) and self.has_path(1)
+            return (not need0 or self.has_path(0)) and (not need1 or self.has_path(1))
         finally:
             self._set_blocks(o, cx, cy, 0)
 
@@ -382,13 +562,20 @@ class GameState:
                         out.append((nx + pdx, ny + pdy))
         return out
 
-    def wall_is_legal(self, o: int, cx: int, cy: int, player: Optional[int] = None) -> bool:
+    def wall_is_legal(
+        self,
+        o: int,
+        cx: int,
+        cy: int,
+        player: Optional[int] = None,
+        paths: Optional[List[Optional[Set[int]]]] = None,
+    ) -> bool:
         p = self.current if player is None else player
         if self.phase != PLAY or self.walls_left[p] <= 0:
             return False
         if not (0 <= cx < WN and 0 <= cy < WN) or not self._slot_free(o, cx, cy):
             return False
-        return self._wall_keeps_paths(o, cx, cy, self._paths_edges())
+        return self._wall_keeps_paths(o, cx, cy, self._paths_edges() if paths is None else paths)
 
     def is_legal(self, a: int) -> bool:
         if self.phase == OVER or not (0 <= a < NUM_ACTIONS):
@@ -453,7 +640,8 @@ class GameState:
             self.wall_slots[cy * WN + cx] = 1 + o
             self._set_blocks(o, cx, cy, 1)
             self.walls_left[p] -= 1
-            self._apply_wall_visibility(p, o, cx, cy)
+            if self.rules.fog_of_war:
+                self._apply_wall_visibility(p, o, cx, cy)
 
         self.turn += 1
         self._resolve_end(p)
@@ -500,13 +688,22 @@ class GameState:
 
     def _apply_wall_visibility(self, p: int, o: int, cx: int, cy: int) -> None:
         r = self.rules
-        near, far = wall_visibility_footprint(o, cx, cy)
-        for cells, amount in ((near, r.wall_vis_near), (far, r.wall_vis_far)):
-            for x, y in cells:
-                i = y * N + x
-                self.vis[p][i] += amount
-                if r.wall_affects_opponent:
-                    self.vis[1 - p][i] -= amount
+        near, far = _WALL_VIS_INDICES[cy * WN + cx]
+        vp = self.vis[p]
+        vn, vf = r.wall_vis_near, r.wall_vis_far
+        if r.wall_affects_opponent:
+            vo = self.vis[1 - p]
+            for i in near:
+                vp[i] += vn
+                vo[i] -= vn
+            for i in far:
+                vp[i] += vf
+                vo[i] -= vf
+        else:
+            for i in near:
+                vp[i] += vn
+            for i in far:
+                vp[i] += vf
 
     def is_visible(self, player: int, cell: Cell) -> bool:
         if not self.rules.fog_of_war:

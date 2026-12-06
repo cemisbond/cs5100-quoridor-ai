@@ -1,48 +1,53 @@
 """
-Command-line entry point.
-
-    python -m quoridor                         # you (Player 1) vs the greedy bot
-    python -m quoridor --bot minimax --seat 2  # you play second against minimax
-    python -m quoridor --reveal                # turn the fog off in the display
-    python -m quoridor --selfplay greedy random --games 50
+Quick Start Guide - Refer to README.md for further details
+    python -m quoridor                                      # you (Player 1) vs the greedy bot
+    python -m quoridor --bot minimax --seat 2               # you play second against minimax
+    python -m quoridor --reveal                             # turn the fog off in the display
+    python -m quoridor --selfplay greedy random --games 50  #Selfplay between greedy and random agent for 50 games
 """
 
-from __future__ import annotations
-
 import argparse
-import inspect
 import time
 from typing import Optional
-
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import os
-from .selfplay import DEFAULT_OPENING_PLIES, play_single_game
 
-from .base_agents import AGENTS, make_agent
+#QUORIDOR IMPORTS
 from .engine import OVER, SETUP, GameState, IllegalActionError, RuleConfig, is_move_action
 from .notation import action_to_str, str_to_action
 from .render import render_ascii
+from .util import AGENTS, DEFAULT_OPENING_PLIES, make_agent, play_single_game
 
-HELP = """Commands:
-  e2      move your pawn to e2 (during setup: choose your start cell)
-  e3h     horizontal wall between rows 3 and 4, covering columns e and f
-  e3v     vertical wall between columns e and f, covering rows 3 and 4
-  moves   list your legal actions
-  help    show this text
-  quit    leave the game"""
+#COMMAND - HELP TEXT
+HELP = """Guide:
+    * e2      move your pawn to e2 (during setup: choose your start cell)
+    * e3v     vertical wall between columns e and f, covering rows 3 and 4
+    * e3h     horizontal wall between rows 3 and 4, covering columns e and f
+    * moves   list your legal actions
+    * help    show this text
+    * quit    leave the game
+"""
 
-
+#HUMAN PLAYER FUNCTION - USED FOR TESTING
 def play_human(bot_name: str, human: int, reveal: bool, seed: Optional[int], rules: RuleConfig) -> None:
-    state = GameState(rules)
+    #Import the rulset from engine.py
+    state = GameState(rules)  
     # Pass the game's rules (fog, choose-start) to agents that model the board themselves
     kwargs = {"rules": rules} if "rules" in inspect.signature(AGENTS[bot_name].__init__).parameters else {}
-    bot = make_agent(bot_name, seed=seed, **kwargs)
+    bot = make_agent(bot_name, seed=seed, rules=rules)
     bot.reset(1 - human)
+    #PRINT GUIDE
     print(HELP)
+    
+    #PLAYER NAMES - FOR ASCII RENDERING
+    p1 = "HUMAN" if human == 0 else bot_name.upper()
+    p2 = "HUMAN" if human == 1 else bot_name.upper()
+
+    #PLAY LOOP
     while state.phase != OVER:
         if state.current == human:
             print()
-            print(render_ascii(state, None if reveal else human))
+            print(render_ascii(state, None if reveal else human, player1=p1, player2=p2))
             text = input(f"Player {human + 1}> ").strip().lower()
             if text in ("quit", "exit", "q"):
                 return
@@ -67,24 +72,27 @@ def play_human(bot_name: str, human: int, reveal: bool, seed: Optional[int], rul
                 print(f"The bot moved to {action_to_str(a)}." if seen else "The bot moved (hidden by fog).")
             else:
                 print(f"The bot placed a wall at {action_to_str(a)}.")
+
     print()
-    print(render_ascii(state))
+    print(render_ascii(state, player1=p1, player2=p2))
 
 
+#SELFPLAY - TWO AGENTS PLAY AGAINST ONE ANOTHER
 def selfplay(
-    a_name: str,
-    b_name: str,
-    games: int,
-    seed: Optional[int],
-    rules: RuleConfig,
-    workers: Optional[int] = None,
-    opening_plies: int = DEFAULT_OPENING_PLIES,
+    a_name: str,                                #BOT A
+    b_name: str,                                #BOT B
+    games: int,                                 #NUM OF GAMES
+    seed: Optional[int],                        #SET SEED
+    rules: RuleConfig,                          #RULE CONFIG
+    workers: Optional[int] = None,              #NUMBER OF PARALLEL WORKERS (DEPENDS ON CPU COUNT)
+    opening_plies: int = DEFAULT_OPENING_PLIES, #Number of random opening pawn moves played before the bots take over so deterministic agents don't replay the exact same game every time.
 ) -> None:
-    wins = {a_name + " (A)": 0, b_name + " (B)": 0, "draw": 0}
-    turns, started = 0, time.perf_counter()
+    wins = {a_name + " (A)": 0, b_name + " (B)": 0, "draw": 0} #Generate Scroboard
+    turns, started = 0, time.perf_counter() #Generate counter for turns and time
 
-    max_workers = min(games, workers or os.cpu_count() or 1)
+    max_workers = min(games, workers or os.cpu_count() or 1) #set workers based on specified values - OS CPU count is used if found, or defaults to 1
 
+    #SEQUENTIAL OR PARALLEL EXECUTION
     if max_workers <= 1:
         results = (play_single_game(g, a_name, b_name, seed, rules, opening_plies) for g in range(games))
     else:
@@ -95,6 +103,7 @@ def selfplay(
             ]
             results = (f.result() for f in as_completed(futures))
 
+    #TALLYING RESULTS
     for winner, a_seat, game_turns in results:
         turns += game_turns
         if winner is None:
@@ -104,6 +113,7 @@ def selfplay(
         else:
             wins[b_name + " (B)"] += 1
 
+    #TIMER & SUMMARY OF WINS
     elapsed = time.perf_counter() - started
     print(
         f"{games} games ({max_workers} workers), "
@@ -113,6 +123,7 @@ def selfplay(
     for k, v in wins.items():
         print(f"  {k:<16} {v}")
 
+#MAIN FUNCTION - CLI FLAGS
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="quoridor", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
