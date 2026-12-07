@@ -23,6 +23,16 @@ AGENTS = {
 try:  # the learning agent needs torch; the rest of the package does not
     from .go_learning_agent import LearningAgent
     AGENTS["learning"] = LearningAgent
+
+    class LearningLookaheadAgent(LearningAgent):
+        """Go's PPO network + checking its top 10 moves one ply ahead.
+        Settings picked with tests/go_tuning_analysis.py: lookahead 10, score = path race only."""
+        name = "learning_la"
+
+        def __init__(self, lookahead: int = 10, prior_weight: float = 0.0, **kwargs):
+            super().__init__(lookahead=lookahead, prior_weight=prior_weight, **kwargs)
+
+    AGENTS["learning_la"] = LearningLookaheadAgent
 except ImportError:
     pass
 

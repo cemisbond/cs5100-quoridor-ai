@@ -29,6 +29,7 @@ import argparse
 import os
 import random
 import time
+from concurrent.futures import ProcessPoolExecutor
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -51,7 +52,8 @@ STAGES = [
     ("random", 10, 0.90),
     ("runner", 25, 0.85),     # only walks its shortest path, never places walls
     ("greedy", 40, 0.75),
-    ("minimax", 40, 0.65),    # depth 1 - "shallow version of our alpha-beta baseline"
+    ("minimax", 40, 0.65),    # depth 1 or 2 - "shallow version of our alpha-beta baseline"
+    ("mcts", 40, 0.50),       # Cem's MCTS with fewer simulations so training stays fast
     ("selfplay", 30, 1.00),   # 1.0 = never ends early
 ]
 
@@ -198,9 +200,17 @@ class LearningAgent(BeliefAgent):
         rules: Optional[RuleConfig] = None,   # Manual Rule Set
         seed: Optional[int] = None,           # Manual RNG Seed Set (only matters when sampling)
         net: Optional[PolicyValueNet] = None, # Pass a network directly (training / tests)
+        lookahead: int = 0,                   # 0 = pure PPO; k > 0 = check the top k moves one ply ahead
+        race_weight: float = 1.0,             # lookahead score: weight of the path race
+        prior_weight: float = 1.0,            # lookahead score: weight of the network's preference
+        value_weight: float = 0.0,            # lookahead score: weight of the network's value head
     ):
         super().__init__(rules)
         self.deterministic = deterministic
+        self.lookahead = lookahead
+        self.race_weight = race_weight
+        self.prior_weight = prior_weight
+        self.value_weight = value_weight
         self.rng = torch.Generator().manual_seed(seed if seed is not None else random.randrange(2**31))
 
         if net is not None:
@@ -247,11 +257,56 @@ class LearningAgent(BeliefAgent):
         self.last_value = float(value[0])
         self.last_policy = probs.numpy()
 
+        if self.lookahead > 0:
+            return self.look_one_move_ahead(state, probs)
+
         if self.deterministic:
             a = int(torch.argmax(probs))
         else:
             a = int(torch.multinomial(probs, 1, generator=self.rng))
         return to_absolute(a, self.player)
+
+    # LOOKAHEAD - optional, used by the "learning_la" agent
+    def look_one_move_ahead(self, state: GameState, probs) -> int:
+        """
+        Try the network's top k moves one ply ahead and keep the best one.
+        Score = race_weight  * path race after the move (opponent distance - my distance)
+              + prior_weight * how much the network likes the move (log probability)
+              + value_weight * the network's value of the position for us
+        So the network picks WHICH moves to look at, and the score picks among them.
+        The weights are tuned in tests/go_tuning_analysis.py. Default: race + prior,
+        no value (the value head is still noisy after our short training).
+        This is not pure RL anymore - it is "PPO + 1-ply search".
+        """
+        me, opp = self.player, 1 - self.player
+        top = torch.topk(probs, min(self.lookahead, int((probs > 0).sum()))).indices.tolist()
+
+        candidates = []
+        for ca in top:
+            a = to_absolute(ca, me)
+            after = state.copy()
+            after.step(a, validate=False)
+            if after.winner == me:
+                return a                                   # winning move, take it
+            candidates.append((ca, a, after))
+            self.nodes += 1                                # each candidate position checked
+
+        # value of each position for the OPPONENT (it moves next), one batch for all candidates
+        values = [0.0] * len(candidates)
+        if self.value_weight:
+            planes = [encode_observation(after.observation(opp), after, self.prune_walls)[0]
+                      for _, _, after in candidates]
+            _, opp_values = self.net(torch.from_numpy(np.stack(planes)))
+            values = [-v for v in opp_values.tolist()]     # good for them = bad for us
+
+        best, best_score = None, -float("inf")
+        for (ca, a, after), value in zip(candidates, values):
+            race = (after.path_length(opp) - after.path_length(me)) / 10.0
+            prior = float(np.log(probs[ca] + 1e-9)) / 10.0
+            score = self.race_weight * race + self.prior_weight * prior + self.value_weight * value
+            if score > best_score:
+                best, best_score = a, score
+        return best
 
 
 ##PPO TRAINING
@@ -277,7 +332,13 @@ class PPOTrainer:
         blocks: int = 3,
         rules: Optional[RuleConfig] = None,
         seed: int = 0,
+        workers: int = 1,             # processes playing games in parallel (1 = no parallelism)
     ):
+        # remembered so each worker process can build its own copy of the trainer
+        self.settings = dict(gamma=gamma, shaping_coef=shaping_coef, opening_plies=opening_plies,
+                             prune_walls=prune_walls, channels=channels, blocks=blocks, rules=rules)
+        self.workers = workers
+        self.executor = None
         self.games_per_iter = games_per_iter
         self.gamma = gamma
         self.gae_lambda = gae_lambda
@@ -300,30 +361,47 @@ class PPOTrainer:
         self.iteration = 0
 
     # OPPONENTS
-    def make_opponent(self, stage: str, earlier: List[str]) -> Agent:
+    # Opponents are described by a small tuple ("spec") so the main process can choose
+    # them and the worker processes can build them.
+    def pick_opponent(self, stage: str, earlier: List[str]) -> Tuple:
         # Sometimes play an earlier stage's opponent so the agent keeps what it learned
         if earlier and self.rng.random() < self.replay_mix:
             stage = self.rng.choice(earlier)
+        if stage == "selfplay":
+            if not self.pool:
+                return ("greedy",)
+            # half the time the newest copy, otherwise a random older one
+            index = len(self.pool) - 1 if self.rng.random() < 0.5 else self.rng.randrange(len(self.pool))
+            return ("selfplay", index, self.rng.randrange(2**31))
+        return (stage, self.rng.randrange(2**31))
 
+    def build_opponent(self, spec: Tuple, pool: Dict[int, Dict]) -> Agent:
+        stage = spec[0]
         if stage == "random":
-            return RandomAgent(seed=self.rng.randrange(2**31))
+            return RandomAgent(seed=spec[1])
         if stage == "runner":
             return PathRunnerAgent(rules=self.rules)
         if stage == "greedy":
             return GreedyAgent(rules=self.rules)
         if stage == "minimax":
-            return MinimaxAgent(depth=1, rules=self.rules)
+            # depth 1 or 2 at random: with only depth 1 the agent learned a trick that
+            # beats depth 1 but loses to the depth-2 baseline we actually compare against
+            depth = 1 if random.Random(spec[1]).random() < 0.5 else 2
+            return MinimaxAgent(depth=depth, rules=self.rules)
+        if stage == "mcts":
+            from .cem_mcts_agent import MCTSAgent
+            return MCTSAgent(iterations=300, seed=spec[1], rules=self.rules)
         if stage == "selfplay":
-            if not self.pool:
-                return GreedyAgent(rules=self.rules)
-            # half the time the newest copy, otherwise a random older one
-            weights = self.pool[-1] if self.rng.random() < 0.5 else self.rng.choice(self.pool)
             old_net = PolicyValueNet(self.net.channels, self.net.blocks)
-            old_net.load_state_dict(weights)
+            old_net.load_state_dict(pool[spec[1]])
             old_net.eval()
             return LearningAgent(net=old_net, deterministic=False, prune_walls=self.prune_walls,
-                                 rules=self.rules, seed=self.rng.randrange(2**31))
+                                 rules=self.rules, seed=spec[2])
         raise ValueError(f"unknown stage {stage}")
+
+    def make_opponent(self, stage: str, earlier: List[str]) -> Agent:
+        spec = self.pick_opponent(stage, earlier)
+        return self.build_opponent(spec, dict(enumerate(self.pool)))
 
     def save_to_pool(self):
         self.pool.append({k: v.clone() for k, v in self.net.state_dict().items()})
@@ -501,48 +579,103 @@ class PPOTrainer:
             print(f"[warm start] epoch {ep + 1}/{epochs}  copies minimax {correct / len(A):.0%} of the time")
         self.save_to_pool()
 
+    # PLAY ONE BATCH OF GAMES (one PPO iteration)
+    def collect(self, stage: str, earlier: List[str]):
+        # the main process decides every game: (opponent, learner seat, random seed)
+        jobs = [(self.pick_opponent(stage, earlier), g % 2, self.rng.randrange(2**31))
+                for g in range(self.games_per_iter)]
+
+        if self.workers <= 1:
+            pool = dict(enumerate(self.pool))
+            return [(job[0][0],) + self.play_job(job, pool) for job in jobs]
+
+        # parallel: split the games into one chunk per worker, send the current weights along
+        if self.executor is None:
+            # "spawn" = how Windows starts processes; using it everywhere keeps behaviour the same.
+            # The worker functions are taken from the package module so they pickle by name
+            # even when this file is run with `python -m quoridor.go_learning_agent`.
+            import multiprocessing
+            from . import go_learning_agent as module
+            self._worker_play = module._worker_play
+            self.executor = ProcessPoolExecutor(max_workers=self.workers,
+                                                mp_context=multiprocessing.get_context("spawn"),
+                                                initializer=module._worker_start,
+                                                initargs=(self.settings,))
+        weights = {k: v.cpu() for k, v in self.net.state_dict().items()}
+        chunks = [jobs[w::self.workers] for w in range(self.workers)]
+        futures = []
+        for chunk in chunks:
+            if chunk:
+                needed = {spec[1]: self.pool[spec[1]] for spec, _, _ in chunk if spec[0] == "selfplay"}
+                futures.append((chunk, self.executor.submit(self._worker_play, weights, needed, chunk)))
+        out = []
+        for chunk, f in futures:
+            for job, game in zip(chunk, f.result()):
+                out.append((job[0][0],) + game)      # (opponent type, trajectory, result, walls)
+        return out
+
+    def play_job(self, job, pool):
+        spec, seat, seed = job
+        self.rng.seed(seed)                 # same game no matter which process plays it
+        return self.play_game(self.build_opponent(spec, pool), seat)
+
     # TRAINING LOOP
-    def train(self, out_path: str = DEFAULT_CHECKPOINT, stages=STAGES):
+    def train(self, out_path: str = DEFAULT_CHECKPOINT, stages=STAGES, hours: Optional[float] = None):
+        """Run the stages in order. With `hours`, stop cleanly once the time is up."""
         names = [s[0] for s in STAGES]
-        for stage, max_iters, promote_at in stages:
-            earlier = names[:names.index(stage)]
-            recent = []
-            for i in range(max_iters):
-                t0 = time.time()
+        deadline = None if hours is None else time.time() + 3600 * hours
+        stem, ext = os.path.splitext(out_path)
+        try:
+            for stage, max_iters, promote_at in stages:
+                earlier = names[:names.index(stage)]
+                recent = []
+                for i in range(max_iters):
+                    if deadline is not None and time.time() > deadline:
+                        print("time is up - stopping")
+                        return
+                    t0 = time.time()
 
-                # play games, learner seat alternates
-                trajs, results, walls = [], [], []
-                for g in range(self.games_per_iter):
-                    traj, result, used = self.play_game(self.make_opponent(stage, earlier), seat=g % 2)
-                    if traj["actions"]:
-                        trajs.append(traj)
-                    results.append(result)
-                    walls.append(used)
-                losses = self.update(trajs)
-                self.iteration += 1
+                    games = self.collect(stage, earlier)
+                    trajs = [traj for _, traj, _, _ in games if traj["actions"]]
+                    walls = [used for _, _, _, used in games]
+                    losses = self.update(trajs)
+                    self.iteration += 1
 
-                win_rate = sum(r == 1 for r in results) / len(results)
-                recent = (recent + [win_rate])[-3:]
-                print(f"[{self.iteration:3d}] {stage:<8} win {win_rate:.2f}  walls {np.mean(walls):.1f}  "
-                      f"policy {losses['policy']:+.3f}  value {losses['value']:.3f}  "
-                      f"entropy {losses['entropy']:.2f}  ({time.time() - t0:.0f}s)", flush=True)
+                    # win rate only against THIS stage's opponent (replay games vs older,
+                    # easier opponents would make it look better than it is)
+                    stage_type = "greedy" if stage == "selfplay" and not self.pool else stage
+                    results = [r for opp, _, r, _ in games if opp == stage_type] or [r for _, _, r, _ in games]
+                    win_rate = sum(r == 1 for r in results) / len(results)
+                    recent = (recent + [win_rate])[-3:]
+                    print(f"[{self.iteration:3d}] {stage:<8} win {win_rate:.2f}  walls {np.mean(walls):.1f}  "
+                          f"policy {losses['policy']:+.3f}  value {losses['value']:.3f}  "
+                          f"entropy {losses['entropy']:.2f}  ({time.time() - t0:.0f}s)", flush=True)
 
-                if stage == "selfplay" and self.iteration % 5 == 0:
-                    self.save_to_pool()
-                self.save(out_path)
+                    if stage == "selfplay" and self.iteration % 5 == 0:
+                        self.save_to_pool()
+                    self.save(out_path)
 
-                # move on early if it is winning enough (average of the last 3 iterations)
-                if len(recent) == 3 and np.mean(recent) >= promote_at:
-                    print(f"  -> passed '{stage}' stage")
-                    break
+                    # move on early if it is winning enough (average of the last 3 iterations)
+                    if len(recent) == 3 and np.mean(recent) >= promote_at:
+                        print(f"  -> passed '{stage}' stage")
+                        break
 
-            # keep a copy after each stage, since a later stage can make it worse
-            # (the minimax stage learned a trick that only works on depth 1, and
-            # self-play made it worse) - we evaluate these and pick the best one
-            stem, ext = os.path.splitext(out_path)
-            self.save(f"{stem}_{stage}{ext or '.pt'}")
-            
-            self.save_to_pool()
+                # keep a copy after each stage, since a later stage can make it worse
+                # (the minimax stage learned a trick that only works on depth 1, and
+                # self-play made it worse) - we evaluate these and pick the best one
+                self.save(f"{stem}_{stage}{ext or '.pt'}")
+                self.save_to_pool()
+        finally:
+            if self.executor is not None:
+                self.executor.shutdown()
+                self.executor = None
+
+    def load(self, path: str):
+        """Continue training from a saved model (e.g. models/go_ppo.pt)."""
+        ckpt = torch.load(path, map_location="cpu", weights_only=False)
+        self.net.load_state_dict(ckpt["model"])
+        self.iteration = ckpt.get("iteration", 0)
+        self.save_to_pool()           # the starting model is the first self-play opponent
 
     def save(self, path: str):
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -552,6 +685,23 @@ class PPOTrainer:
             "prune_walls": self.prune_walls,
             "iteration": self.iteration,
         }, path)
+
+
+##PARALLEL WORKERS
+# These live at module level so each worker process (also on Windows) can import them.
+_worker_trainer = None
+
+
+def _worker_start(settings):
+    global _worker_trainer
+    torch.set_num_threads(1)              # one core per worker
+    _worker_trainer = PPOTrainer(**settings)
+
+
+def _worker_play(weights, pool, jobs):
+    _worker_trainer.net.load_state_dict(weights)
+    _worker_trainer.net.eval()
+    return [_worker_trainer.play_job(job, pool) for job in jobs]
 
 
 ##EVALUATION
@@ -605,6 +755,11 @@ def main():
     tr.add_argument("--warm-start", type=int, default=0, help="copy N minimax moves before PPO")
     tr.add_argument("--stages", nargs="+", default=[s[0] for s in STAGES], help="which stages to run")
     tr.add_argument("--full-walls", action="store_true", help="allow all 128 walls (no pruning)")
+    tr.add_argument("--resume", default=None, help="start from a trained model, e.g. models/go_ppo.pt")
+    tr.add_argument("--workers", type=int, default=1, help="games played in parallel (e.g. 20)")
+    tr.add_argument("--hours", type=float, default=None, help="stop after this many hours")
+    tr.add_argument("--iters", type=int, default=None, help="max iterations per stage (default: see STAGES)")
+    tr.add_argument("--lr", type=float, default=1e-3, help="use ~3e-4 when continuing from a model")
 
     ev = sub.add_parser("eval")
     ev.add_argument("--checkpoint", default=DEFAULT_CHECKPOINT)
@@ -613,10 +768,14 @@ def main():
 
     args = ap.parse_args()
     if args.cmd == "train":
-        trainer = PPOTrainer(games_per_iter=args.games_per_iter, prune_walls=not args.full_walls)
+        trainer = PPOTrainer(games_per_iter=args.games_per_iter, prune_walls=not args.full_walls,
+                             lr=args.lr, workers=args.workers)
+        if args.resume:
+            trainer.load(args.resume)
         if args.warm_start:
             trainer.warm_start(args.warm_start)
-        trainer.train(args.out, [s for s in STAGES if s[0] in args.stages])
+        stages = [(name, args.iters or iters, promote) for name, iters, promote in STAGES if name in args.stages]
+        trainer.train(args.out, stages, hours=args.hours)
     else:
         evaluate(args.checkpoint, args.opponent, args.games)
 
