@@ -49,6 +49,7 @@ class MCTSNode:
             + exploration * math.sqrt(log_parent_visits / child.visits),
         )
 
+
 class MCTSAgent(BeliefAgent):
     name = "mcts"
 
@@ -62,6 +63,7 @@ class MCTSAgent(BeliefAgent):
         rules: Optional[RuleConfig] = None,  # Manual Rule Set
         seed: Optional[int] = None,          # Manual RNG Seed Set
         determinize_fog: bool = True,        # Toggle per-iteration opponent sampling under Fog of War
+        wall_weight: float = 0.15,           # Wall count weight in heuristic evaluation
     ) -> None:
         super().__init__(rules)
 
@@ -72,9 +74,10 @@ class MCTSAgent(BeliefAgent):
         self.rollout_depth = rollout_depth
         self.rollout_epsilon = rollout_epsilon
         self.determinize_fog = determinize_fog
+        self.wall_weight = wall_weight
         # RNG
         self.rng = random.Random(seed)
-        self.nodes = 0          # tree nodes created for the last move (for the analysis)
+        self.nodes = 0          # tree nodes created for the last move (for analysis)
         self.root_size = None   # actions considered at the root for the last move
 
     def seed(self, seed: int) -> None:
@@ -285,9 +288,8 @@ class MCTSAgent(BeliefAgent):
         if d1 >= UNREACHABLE:
             return 1.0
 
-        wall_weight = 0.15
         path_advantage = d1 - d0
-        wall_advantage = wall_weight * (state.walls_left[0] - state.walls_left[1])
+        wall_advantage = self.wall_weight * (state.walls_left[0] - state.walls_left[1])
         tempo = 0.5 if state.current == 0 else -0.5
         diff = path_advantage + wall_advantage + tempo
 

@@ -32,8 +32,7 @@ HELP = """Guide:
 def play_human(bot_name: str, human: int, reveal: bool, seed: Optional[int], rules: RuleConfig) -> None:
     #Import the rulset from engine.py
     state = GameState(rules)  
-    # Pass the game's rules (fog, choose-start) to agents that model the board themselves
-    kwargs = {"rules": rules} if "rules" in inspect.signature(AGENTS[bot_name].__init__).parameters else {}
+    
     bot = make_agent(bot_name, seed=seed, rules=rules)
     bot.reset(1 - human)
     #PRINT GUIDE
