@@ -14,7 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-from quoridor import GameState, GreedyAgent, RandomAgent, flip_cell, make_agent  # noqa: E402
+from quoridor import GameState, GreedyAgent, RandomAgent, flip_cell  # noqa: E402
+from quoridor.util import make_agent  # noqa: E402
 from quoridor.base_agents import _candidate_walls  # noqa: E402
 from quoridor.engine import NUM_ACTIONS, WN, RuleConfig, is_wall_action  # noqa: E402
 from quoridor.go_learning_agent import (  # noqa: E402
@@ -113,6 +114,16 @@ def test_untrained_agent_plays_legal_games():
     for deterministic in (True, False):
         play(LearningAgent(net=net, deterministic=deterministic, seed=0), GreedyAgent())
         play(GreedyAgent(), LearningAgent(net=net, deterministic=deterministic, seed=1))
+
+
+def test_lookahead_agent_plays_legal_games():
+    net = PolicyValueNet(channels=16, blocks=1)
+    play(LearningAgent(net=net, lookahead=5), GreedyAgent())
+    play(GreedyAgent(), LearningAgent(net=net, lookahead=5))
+    agent = make_agent("learning_la", seed=0)   # registered with the trained model
+    agent.reset(0)
+    s = GameState()
+    assert s.is_legal(agent.act(s.observation(0)))
 
 
 def test_path_runner_beats_random():

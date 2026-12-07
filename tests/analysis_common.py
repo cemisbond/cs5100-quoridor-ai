@@ -36,6 +36,7 @@ AGENT_NAMES = {
     "minimax": "minimax",
     "mcts": "mcts",
     "learning": "learning",
+    "learning_la": "learning_la",   # Go's agent + 1-ply lookahead
     "greedy": "greedy",
     "random": "random",
     "baseline": "minimax",   
@@ -52,6 +53,10 @@ PAIRINGS = [
     ("learning", "greedy"),
     ("learning", "minimax"),
     ("learning", "mcts"),
+    ("learning_la", "random"),      # Go's agent + 1-ply lookahead
+    ("learning_la", "greedy"),
+    ("learning_la", "minimax"),
+    ("learning_la", "mcts"),
 ]
 
 
@@ -60,7 +65,7 @@ def make_agent(name, seed, rules):
     agent_cls = AGENTS[canonical]
     if canonical == "minimax":
         return agent_cls(depth=2, rules=rules)
-    if canonical in ("mcts", "learning"):
+    if canonical in ("mcts", "learning", "learning_la"):
         return agent_cls(seed=seed, rules=rules)
     if canonical == "random":
         return agent_cls(seed=seed)

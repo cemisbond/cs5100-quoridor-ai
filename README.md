@@ -107,10 +107,10 @@ are the slow ones (about 0.5-1 s per MCTS move at 512 iterations).
 
 - `engine.py`: rules, `GameState`, `RuleConfig`, fog of war, serialization
 - `env.py`: `QuoridorEnv`, `SingleAgentEnv`, `canonicalize_observation`, `observation_planes`
-- `base_agents.py`: `RandomAgent`, `GreedyAgent`, `MinimaxAgent`, the `AGENTS` registry and `make_agent()`
+- `base_agents.py`: `RandomAgent`, `GreedyAgent`, `MinimaxAgent`
 - `cem_mcts_agent.py`: `MCTSAgent` (UCB selection, shortest-path rollouts, fog determinization) - Developed by Cem Ozsumer
 - `go_learning_agent.py`: PPO learning agent, its network and trainer - Developed by Gaurang Karpe
-- `selfplay.py`: `play_single_game()`, the worker used by parallel self-play
+- `util.py`: the `AGENTS` registry, `make_agent()`, and `play_single_game()` (the worker used by parallel self-play)
 - `__main__.py`: command-line entry point (terminal play and `--selfplay`)
 - `notation.py`: `e2` / `e3h` notation, JS interop helpers to adjust
 - `render.py`: ASCII board, optionally through one player's fog
@@ -174,6 +174,34 @@ python tests/test_learning_agent.py
 - Walls are limited to ones that cut the opponent's shortest path (fallback
   from the proposal, same walls minimax and MCTS look at). `--full-walls`
   turns this off.
+
+### Longer training (parallel)
+
+Training can continue from the current model and play games on many cores at once:
+
+```bash
+python -m quoridor.go_learning_agent train --resume models/go_ppo.pt --stages greedy minimax mcts selfplay \
+    --workers 16 --games-per-iter 384 --iters 150 --lr 3e-4 --hours 4 --out models/go_ppo_long.pt
+```
+
+A copy is saved after every stage (`go_ppo_long_greedy.pt`, `..._minimax.pt`, ...) and the
+latest model in `go_ppo_long.pt`; `--hours` stops cleanly when time runs out. The printed
+win rate counts only games against the current stage's opponent.
+
+### PPO + lookahead (`learning_la`)
+
+Same trained network, but instead of playing its top move directly it tries its
+top 10 moves one ply ahead and keeps the one with the best path race
+(opponent distance - own distance), with a small bonus for moves the network
+prefers. It is "PPO + 1-ply search", not pure RL, so it is reported as a separate
+agent. Scoring with the value head instead was tested and made it worse.
+
+```bash
+python -m quoridor --selfplay learning_la greedy --games 40
+```
+
+Quick check (2 random opening moves): about 35-45% vs greedy (pure PPO: 13%) and
+about 12-17% vs minimax (pure PPO: 0%), at a few ms per move.
 
 Models in `models/`:
 
