@@ -5,18 +5,25 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "quoridor-py"
 version = "0.1.0"
-description = "Python port of the Quoridor rules (Quoridor with fog of war) for AI agent development"
+description = "Quoridor (with optional fog of war) and AI agents for it: greedy, minimax, MCTS and PPO - CS5100 final project"
 readme = "README.md"
 requires-python = ">=3.8"
+authors = [{ name = "Cem Özsümer" }, { name = "Gaurang Karpe" }]
+# The engine, terminal game, web server and random / greedy / minimax / MCTS agents
+# use only the standard library.
 dependencies = []
 
 [project.optional-dependencies]
-numpy = ["numpy"]
-rl = ["torch", "numpy"]
-dev = ["pytest", "numpy"]
+numpy = ["numpy"]                          # observation_planes() returns a numpy array when available
+rl = ["torch>=1.13", "numpy"]              # learning / learning_la agents and PPO training (torch.load(weights_only=...))
+analysis = ["matplotlib"]                  # PNG figures from the analysis and tuning scripts in tests/
+dev = ["pytest", "torch>=1.13", "numpy", "matplotlib"]   # everything needed to run tests/
 
 [project.scripts]
 quoridor = "quoridor.__main__:main"
 
 [tool.setuptools]
 packages = ["quoridor"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]   # collects tests/test_*.py; the analysis and tuning scripts are run directly

@@ -1,0 +1,217 @@
+
+=== Stage W1 (6 configs x 3 opponents x 100 games) ===
+saved results/mcts_wall_grid.csv
+  lin_w0.15          vs minimax     -> win  62.0% (62-38-0) | walls  9.7 (out 87.0%, late  3.3%) | 211.3 ms | 70.7s
+saved results/mcts_wall_grid.csv
+  lin_w0.15          vs greedy      -> win  79.0% (79-21-0) | walls 10.0 (out 99.0%, late  3.2%) | 223.5 ms | 71.4s
+saved results/mcts_wall_grid.csv
+  lin_w0.15          vs learning_la -> win  76.0% (76-24-0) | walls  9.9 (out 91.0%, late  8.5%) | 209.4 ms | 62.9s
+saved results/mcts_wall_grid.csv
+  lin_w0.25          vs minimax     -> win  55.0% (55-45-0) | walls  9.6 (out 85.0%, late  6.2%) | 208.4 ms | 66.6s
+saved results/mcts_wall_grid.csv
+  lin_w0.25          vs greedy      -> win  84.0% (84-16-0) | walls  9.9 (out 93.0%, late  2.4%) | 221.4 ms | 72.5s
+saved results/mcts_wall_grid.csv
+  lin_w0.25          vs learning_la -> win  77.0% (77-23-0) | walls  9.9 (out 95.0%, late  7.5%) | 204.7 ms | 63.8s
+saved results/mcts_wall_grid.csv
+  lin_w0.35          vs minimax     -> win  43.0% (43-57-0) | walls  9.5 (out 85.0%, late  4.6%) | 203.1 ms | 67.1s
+saved results/mcts_wall_grid.csv
+  lin_w0.35          vs greedy      -> win  89.0% (89-11-0) | walls  9.9 (out 92.0%, late  2.8%) | 216.5 ms | 72.1s
+saved results/mcts_wall_grid.csv
+  lin_w0.35          vs learning_la -> win  73.0% (73-27-0) | walls  9.9 (out 95.0%, late  3.7%) | 194.7 ms | 65.5s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40         vs minimax     -> win  68.0% (68-32-0) | walls  9.7 (out 88.0%, late  5.1%) | 220.8 ms | 65.8s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40         vs greedy      -> win  74.0% (74-26-0) | walls 10.0 (out 97.0%, late  5.6%) | 237.7 ms | 73.6s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40         vs learning_la -> win  76.0% (76-24-0) | walls  9.8 (out 86.0%, late  6.0%) | 251.8 ms | 78.5s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.70         vs minimax     -> win  57.0% (57-43-0) | walls  9.6 (out 84.0%, late  3.5%) | 267.4 ms | 84.1s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.70         vs greedy      -> win  76.0% (76-24-0) | walls 10.0 (out 99.0%, late  4.7%) | 256.8 ms | 80.6s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.70         vs learning_la -> win  71.0% (71-29-0) | walls  9.9 (out 90.0%, late  9.1%) | 219.0 ms | 66.6s
+saved results/mcts_wall_grid.csv
+  sqrt_w1.00         vs minimax     -> win  57.0% (57-43-0) | walls  9.5 (out 73.0%, late  6.6%) | 220.8 ms | 70.5s
+saved results/mcts_wall_grid.csv
+  sqrt_w1.00         vs greedy      -> win  80.0% (80-20-0) | walls 10.0 (out 96.0%, late  4.0%) | 242.5 ms | 78.3s
+saved results/mcts_wall_grid.csv
+  sqrt_w1.00         vs learning_la -> win  76.0% (76-24-0) | walls  9.8 (out 85.0%, late  8.7%) | 221.6 ms | 66.7s
+
+=== Stage W2 (4 configs x 3 opponents x 100 games) ===
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_kall    vs minimax     -> win  68.0% (68-32-0) | walls  9.6 (out 79.0%, late  6.9%) | 218.4 ms | 67.1s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_kall    vs greedy      -> win  65.0% (65-35-0) | walls 10.0 (out 99.0%, late  4.4%) | 254.3 ms | 84.0s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_kall    vs learning_la -> win  68.0% (68-32-0) | walls  9.9 (out 89.0%, late  4.4%) | 223.5 ms | 71.1s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_k10     vs minimax     -> win  64.0% (64-36-0) | walls  9.8 (out 87.0%, late  7.8%) | 203.8 ms | 60.6s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_k10     vs greedy      -> win  88.0% (88-12-0) | walls  9.9 (out 95.0%, late  2.5%) | 246.9 ms | 88.5s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_k10     vs learning_la -> win  75.0% (75-25-0) | walls  9.8 (out 87.0%, late  1.6%) | 212.6 ms | 70.9s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_k8      vs minimax     -> win  63.0% (63-37-0) | walls  9.8 (out 88.0%, late  9.6%) | 198.5 ms | 59.0s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_k8      vs greedy      -> win  89.0% (89-11-0) | walls  9.9 (out 92.0%, late  3.3%) | 224.2 ms | 72.9s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_k8      vs learning_la -> win  69.0% (69-31-0) | walls  9.8 (out 89.0%, late  4.5%) | 210.7 ms | 67.1s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_k6      vs minimax     -> win  65.0% (65-35-0) | walls  9.8 (out 91.0%, late  8.2%) | 198.2 ms | 60.5s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_k6      vs greedy      -> win  80.0% (80-20-0) | walls 10.0 (out 98.0%, late  2.0%) | 218.2 ms | 71.5s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_k6      vs learning_la -> win  73.0% (73-27-0) | walls  9.8 (out 89.0%, late  4.1%) | 212.5 ms | 69.5s
+
+=== Stage T1 (12 configs x 3 opponents x 100 games) ===
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.15_s0.35 vs minimax     -> win  67.0% (67-33-0) | walls 10.0 (out 97.0%, late  1.1%) | 198.5 ms | 66.0s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.15_s0.35 vs greedy      -> win  77.0% (77-23-0) | walls 10.0 (out 99.0%, late  6.5%) | 224.1 ms | 71.2s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.15_s0.35 vs learning_la -> win  81.0% (81-19-0) | walls  9.8 (out 90.0%, late  5.8%) | 207.6 ms | 59.3s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.15_s0.50 vs minimax     -> win  72.0% (72-28-0) | walls  9.9 (out 95.0%, late  4.4%) | 199.5 ms | 66.1s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.15_s0.50 vs greedy      -> win  82.0% (82-18-0) | walls  9.9 (out 96.0%, late  2.6%) | 223.8 ms | 74.4s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.15_s0.50 vs learning_la -> win  58.0% (58-42-0) | walls  9.9 (out 91.0%, late  4.6%) | 205.1 ms | 68.2s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.30_s0.35 vs minimax     -> win  58.0% (58-42-0) | walls  9.9 (out 94.0%, late  2.9%) | 195.6 ms | 65.5s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.30_s0.35 vs greedy      -> win  69.0% (69-31-0) | walls  9.9 (out 97.0%, late  2.5%) | 230.3 ms | 83.2s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.30_s0.35 vs learning_la -> win  74.0% (74-26-0) | walls  9.9 (out 94.0%, late  5.9%) | 203.1 ms | 59.0s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.30_s0.50 vs minimax     -> win  69.0% (69-31-0) | walls  9.9 (out 94.0%, late  2.2%) | 195.4 ms | 63.6s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.30_s0.50 vs greedy      -> win  77.0% (77-23-0) | walls 10.0 (out 97.0%, late  3.4%) | 224.1 ms | 76.6s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.30_s0.50 vs learning_la -> win  57.0% (57-43-0) | walls  9.9 (out 96.0%, late  4.4%) | 203.4 ms | 62.1s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.50_s0.35 vs minimax     -> win  64.0% (64-36-0) | walls  9.8 (out 91.0%, late  6.7%) | 197.3 ms | 62.0s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.50_s0.35 vs greedy      -> win  84.0% (84-16-0) | walls  9.9 (out 91.0%, late  2.9%) | 227.4 ms | 78.2s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.50_s0.35 vs learning_la -> win  71.0% (71-29-0) | walls  9.9 (out 91.0%, late  2.2%) | 215.5 ms | 69.8s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.50_s0.50 vs minimax     -> win  64.0% (64-36-0) | walls  9.8 (out 84.0%, late  4.1%) | 205.1 ms | 69.2s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.50_s0.50 vs greedy      -> win  78.0% (78-22-0) | walls  9.9 (out 92.0%, late  2.1%) | 238.5 ms | 83.0s
+saved results/mcts_wall_grid.csv
+  sqrt_w0.40_c0.50_s0.50 vs learning_la -> win  61.0% (61-39-0) | walls  9.8 (out 88.0%, late  4.0%) | 216.7 ms | 71.6s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.15_s0.35 vs minimax     -> win  68.0% (68-32-0) | walls 10.0 (out 97.0%, late  3.3%) | 217.2 ms | 66.9s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.15_s0.35 vs greedy      -> win  74.0% (74-26-0) | walls 10.0 (out 98.0%, late  3.8%) | 236.4 ms | 78.9s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.15_s0.35 vs learning_la -> win  80.0% (80-20-0) | walls  9.9 (out 93.0%, late  6.1%) | 221.1 ms | 68.0s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.15_s0.50 vs minimax     -> win  70.0% (70-30-0) | walls 10.0 (out 99.0%, late  4.2%) | 207.7 ms | 68.8s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.15_s0.50 vs greedy      -> win  84.0% (84-16-0) | walls 10.0 (out 100.0%, late  2.5%) | 228.5 ms | 75.7s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.15_s0.50 vs learning_la -> win  65.0% (65-35-0) | walls 10.0 (out 98.0%, late  2.1%) | 220.1 ms | 76.7s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.30_s0.35 vs minimax     -> win  72.0% (72-28-0) | walls  9.9 (out 97.0%, late  4.3%) | 207.2 ms | 63.4s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.30_s0.35 vs greedy      -> win  72.0% (72-28-0) | walls 10.0 (out 96.0%, late  2.6%) | 247.2 ms | 85.9s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.30_s0.35 vs learning_la -> win  90.0% (90-10-0) | walls 10.0 (out 96.0%, late  4.7%) | 221.4 ms | 67.3s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.30_s0.50 vs minimax     -> win  66.0% (66-34-0) | walls 10.0 (out 97.0%, late  1.3%) | 205.2 ms | 69.8s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.30_s0.50 vs greedy      -> win  81.0% (81-19-0) | walls 10.0 (out 97.0%, late  2.4%) | 232.4 ms | 78.9s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.30_s0.50 vs learning_la -> win  72.0% (72-28-0) | walls  9.9 (out 95.0%, late  5.8%) | 215.2 ms | 68.1s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.50_s0.35 vs minimax     -> win  54.0% (54-46-0) | walls  9.8 (out 92.0%, late  4.0%) | 201.8 ms | 68.3s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.50_s0.35 vs greedy      -> win  79.0% (79-21-0) | walls 10.0 (out 99.0%, late  1.5%) | 222.7 ms | 78.9s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.50_s0.35 vs learning_la -> win  62.0% (62-38-0) | walls 10.0 (out 96.0%, late  4.3%) | 209.2 ms | 67.0s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.50_s0.50 vs minimax     -> win  62.0% (62-38-0) | walls  9.9 (out 97.0%, late  5.4%) | 203.6 ms | 65.2s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.50_s0.50 vs greedy      -> win  88.0% (88-12-0) | walls  9.9 (out 95.0%, late  2.8%) | 232.4 ms | 79.0s
+saved results/mcts_wall_grid.csv
+  lin_w0.15_c0.50_s0.50 vs learning_la -> win  54.0% (54-46-0) | walls 10.0 (out 99.0%, late  2.9%) | 210.8 ms | 73.8s
+
+MCTS Wall Policy & Joint Grid Results
+stage  config_id               wall_curve  wall_weight  max_walls  exploration  sigmoid_slope  opponent     games  wins  draws  losses  win_pct  ci95_low  ci95_high  avg_plies  avg_move_ms  avg_walls_used  ran_out_pct  early_wall_pct  late_wall_pct
+-----  ----------------------  ----------  -----------  ---------  -----------  -------------  -----------  -----  ----  -----  ------  -------  --------  ---------  ---------  -----------  --------------  -----------  --------------  -------------
+w1     lin_w0.15               1.0         0.15         all        0.5          -0.35          minimax      100    62    0      38      62.0     52.21     70.9       63.6       211.3        9.7             87.0         44.4            3.3          
+w1     lin_w0.15               1.0         0.15         all        0.5          -0.35          greedy       100    79    0      21      79.0     70.02     85.83      63.5       223.5        9.99            99.0         47.1            3.2          
+w1     lin_w0.15               1.0         0.15         all        0.5          -0.35          learning_la  100    76    0      24      76.0     66.77     83.31      59.6       209.4        9.9             91.0         42.8            8.5          
+w1     lin_w0.25               1.0         0.25         all        0.5          -0.35          minimax      100    55    0      45      55.0     45.24     64.39      63.4       208.4        9.6             85.0         40.5            6.2          
+w1     lin_w0.25               1.0         0.25         all        0.5          -0.35          greedy       100    84    0      16      84.0     75.58     89.9       65.4       221.4        9.93            93.0         40.0            2.4          
+w1     lin_w0.25               1.0         0.25         all        0.5          -0.35          learning_la  100    77    0      23      77.0     67.85     84.16      61.8       204.7        9.95            95.0         44.4            7.5          
+w1     lin_w0.35               1.0         0.35         all        0.5          -0.35          minimax      100    43    0      57      43.0     33.73     52.78      66.2       203.1        9.48            85.0         41.7            4.6          
+w1     lin_w0.35               1.0         0.35         all        0.5          -0.35          greedy       100    89    0      11      89.0     81.37     93.75      66.5       216.5        9.88            92.0         41.6            2.8          
+w1     lin_w0.35               1.0         0.35         all        0.5          -0.35          learning_la  100    73    0      27      73.0     63.57     80.73      66.8       194.7        9.95            95.0         49.6            3.7          
+w1     sqrt_w0.40              0.5         0.4          all        0.5          -0.35          minimax      100    68    0      32      68.0     58.34     76.33      59.2       220.8        9.69            88.0         41.9            5.1          
+w1     sqrt_w0.40              0.5         0.4          all        0.5          -0.35          greedy       100    74    0      26      74.0     64.63     81.6       61.8       237.7        9.96            97.0         50.4            5.6          
+w1     sqrt_w0.40              0.5         0.4          all        0.5          -0.35          learning_la  100    76    0      24      76.0     66.77     83.31      60.0       251.8        9.85            86.0         46.6            6.0          
+w1     sqrt_w0.70              0.5         0.7          all        0.5          -0.35          minimax      100    57    0      43      57.0     47.22     66.27      62.4       267.4        9.63            84.0         43.2            3.5          
+w1     sqrt_w0.70              0.5         0.7          all        0.5          -0.35          greedy       100    76    0      24      76.0     66.77     83.31      62.4       256.8        9.99            99.0         47.7            4.7          
+w1     sqrt_w0.70              0.5         0.7          all        0.5          -0.35          learning_la  100    71    0      29      71.0     61.46     78.99      59.2       219.0        9.89            90.0         42.3            9.1          
+w1     sqrt_w1.00              0.5         1.0          all        0.5          -0.35          minimax      100    57    0      43      57.0     47.22     66.27      63.7       220.8        9.51            73.0         42.2            6.6          
+w1     sqrt_w1.00              0.5         1.0          all        0.5          -0.35          greedy       100    80    0      20      80.0     71.12     86.66      63.9       242.5        9.96            96.0         46.1            4.0          
+w1     sqrt_w1.00              0.5         1.0          all        0.5          -0.35          learning_la  100    76    0      24      76.0     66.77     83.31      58.7       221.6        9.85            85.0         41.7            8.7          
+w2     sqrt_w0.40_kall         0.5         0.4          all        0.5          -0.35          minimax      100    68    0      32      68.0     58.34     76.33      60.0       218.4        9.58            79.0         42.4            6.9          
+w2     sqrt_w0.40_kall         0.5         0.4          all        0.5          -0.35          greedy       100    65    0      35      65.0     55.25     73.64      64.3       254.3        9.99            99.0         51.0            4.4          
+w2     sqrt_w0.40_kall         0.5         0.4          all        0.5          -0.35          learning_la  100    68    0      32      68.0     58.34     76.33      63.3       223.5        9.89            89.0         50.9            4.4          
+w2     sqrt_w0.40_k10          0.5         0.4          10         0.5          -0.35          minimax      100    64    0      36      64.0     54.24     72.73      58.0       203.8        9.77            87.0         35.4            7.8          
+w2     sqrt_w0.40_k10          0.5         0.4          10         0.5          -0.35          greedy       100    88    0      12      88.0     80.19     93.0       66.9       246.9        9.95            95.0         51.0            2.5          
+w2     sqrt_w0.40_k10          0.5         0.4          10         0.5          -0.35          learning_la  100    75    0      25      75.0     65.7      82.45      65.2       212.6        9.8             87.0         48.6            1.6          
+w2     sqrt_w0.40_k8           0.5         0.4          8          0.5          -0.35          minimax      100    63    0      37      63.0     53.22     71.82      58.0       198.5        9.8             88.0         33.7            9.6          
+w2     sqrt_w0.40_k8           0.5         0.4          8          0.5          -0.35          greedy       100    89    0      11      89.0     81.37     93.75      64.3       224.2        9.92            92.0         46.9            3.3          
+w2     sqrt_w0.40_k8           0.5         0.4          8          0.5          -0.35          learning_la  100    69    0      31      69.0     59.37     77.22      62.4       210.7        9.82            89.0         41.8            4.5          
+w2     sqrt_w0.40_k6           0.5         0.4          6          0.5          -0.35          minimax      100    65    0      35      65.0     55.25     73.64      60.1       198.2        9.81            91.0         37.5            8.2          
+w2     sqrt_w0.40_k6           0.5         0.4          6          0.5          -0.35          greedy       100    80    0      20      80.0     71.12     86.66      65.3       218.2        9.98            98.0         42.9            2.0          
+w2     sqrt_w0.40_k6           0.5         0.4          6          0.5          -0.35          learning_la  100    73    0      27      73.0     63.57     80.73      63.5       212.5        9.82            89.0         43.9            4.1          
+t1     sqrt_w0.40_c0.15_s0.35  0.5         0.4          10         0.15         -0.35          minimax      100    67    0      33      67.0     57.31     75.44      65.7       198.5        9.97            97.0         59.1            1.1          
+t1     sqrt_w0.40_c0.15_s0.35  0.5         0.4          10         0.15         -0.35          greedy       100    77    0      23      77.0     67.85     84.16      63.6       224.1        9.99            99.0         52.1            6.5          
+t1     sqrt_w0.40_c0.15_s0.35  0.5         0.4          10         0.15         -0.35          learning_la  100    81    0      19      81.0     72.22     87.49      57.7       207.6        9.8             90.0         46.9            5.8          
+t1     sqrt_w0.40_c0.15_s0.50  0.5         0.4          10         0.15         -0.5           minimax      100    72    0      28      72.0     62.51     79.86      64.9       199.5        9.95            95.0         53.0            4.4          
+t1     sqrt_w0.40_c0.15_s0.50  0.5         0.4          10         0.15         -0.5           greedy       100    82    0      18      82.0     73.33     88.3       66.0       223.8        9.93            96.0         52.7            2.6          
+t1     sqrt_w0.40_c0.15_s0.50  0.5         0.4          10         0.15         -0.5           learning_la  100    58    0      42      58.0     48.21     67.2       66.7       205.1        9.89            91.0         56.9            4.6          
+t1     sqrt_w0.40_c0.30_s0.35  0.5         0.4          10         0.3          -0.35          minimax      100    58    0      42      58.0     48.21     67.2       64.7       195.6        9.91            94.0         46.1            2.9          
+t1     sqrt_w0.40_c0.30_s0.35  0.5         0.4          10         0.3          -0.35          greedy       100    69    0      31      69.0     59.37     77.22      72.2       230.3        9.94            97.0         55.7            2.5          
+t1     sqrt_w0.40_c0.30_s0.35  0.5         0.4          10         0.3          -0.35          learning_la  100    74    0      26      74.0     64.63     81.6       57.8       203.1        9.94            94.0         40.6            5.9          
+t1     sqrt_w0.40_c0.30_s0.50  0.5         0.4          10         0.3          -0.5           minimax      100    69    0      31      69.0     59.37     77.22      65.3       195.4        9.93            94.0         53.6            2.2          
+t1     sqrt_w0.40_c0.30_s0.50  0.5         0.4          10         0.3          -0.5           greedy       100    77    0      23      77.0     67.85     84.16      68.2       224.1        9.97            97.0         56.0            3.4          
+t1     sqrt_w0.40_c0.30_s0.50  0.5         0.4          10         0.3          -0.5           learning_la  100    57    0      43      57.0     47.22     66.27      60.7       203.4        9.94            96.0         45.1            4.4          
+t1     sqrt_w0.40_c0.50_s0.35  0.5         0.4          10         0.5          -0.35          minimax      100    64    0      36      64.0     54.24     72.73      61.1       197.3        9.82            91.0         41.8            6.7          
+t1     sqrt_w0.40_c0.50_s0.35  0.5         0.4          10         0.5          -0.35          greedy       100    84    0      16      84.0     75.58     89.9       69.0       227.4        9.91            91.0         54.2            2.9          
+t1     sqrt_w0.40_c0.50_s0.35  0.5         0.4          10         0.5          -0.35          learning_la  100    71    0      29      71.0     61.46     78.99      64.3       215.5        9.87            91.0         48.5            2.2          
+t1     sqrt_w0.40_c0.50_s0.50  0.5         0.4          10         0.5          -0.5           minimax      100    64    0      36      64.0     54.24     72.73      65.2       205.1        9.75            84.0         48.4            4.1          
+t1     sqrt_w0.40_c0.50_s0.50  0.5         0.4          10         0.5          -0.5           greedy       100    78    0      22      78.0     68.93     85.0       68.9       238.5        9.89            92.0         55.0            2.1          
+t1     sqrt_w0.40_c0.50_s0.50  0.5         0.4          10         0.5          -0.5           learning_la  100    61    0      39      61.0     51.2      69.98      66.2       216.7        9.77            88.0         51.2            4.0          
+t1     lin_w0.15_c0.15_s0.35   1.0         0.15         10         0.15         -0.35          minimax      100    68    0      32      68.0     58.34     76.33      62.1       217.2        9.97            97.0         49.3            3.3          
+t1     lin_w0.15_c0.15_s0.35   1.0         0.15         10         0.15         -0.35          greedy       100    74    0      26      74.0     64.63     81.6       65.9       236.4        9.98            98.0         51.4            3.8          
+t1     lin_w0.15_c0.15_s0.35   1.0         0.15         10         0.15         -0.35          learning_la  100    80    0      20      80.0     71.12     86.66      61.0       221.1        9.87            93.0         51.3            6.1          
+t1     lin_w0.15_c0.15_s0.50   1.0         0.15         10         0.15         -0.5           minimax      100    70    0      30      70.0     60.41     78.11      66.8       207.7        9.99            99.0         52.8            4.2          
+t1     lin_w0.15_c0.15_s0.50   1.0         0.15         10         0.15         -0.5           greedy       100    84    0      16      84.0     75.58     89.9       65.5       228.5        10.0            100.0        50.8            2.5          
+t1     lin_w0.15_c0.15_s0.50   1.0         0.15         10         0.15         -0.5           learning_la  100    65    0      35      65.0     55.25     73.64      69.3       220.1        9.98            98.0         60.4            2.1          
+t1     lin_w0.15_c0.30_s0.35   1.0         0.15         10         0.3          -0.35          minimax      100    72    0      28      72.0     62.51     79.86      61.0       207.2        9.95            97.0         37.5            4.3          
+t1     lin_w0.15_c0.30_s0.35   1.0         0.15         10         0.3          -0.35          greedy       100    72    0      28      72.0     62.51     79.86      68.9       247.2        9.96            96.0         49.4            2.6          
+t1     lin_w0.15_c0.30_s0.35   1.0         0.15         10         0.3          -0.35          learning_la  100    90    0      10      90.0     82.56     94.48      60.0       221.4        9.96            96.0         41.1            4.7          
+t1     lin_w0.15_c0.30_s0.50   1.0         0.15         10         0.3          -0.5           minimax      100    66    0      34      66.0     56.28     74.54      66.8       205.2        9.96            97.0         52.5            1.3          
+t1     lin_w0.15_c0.30_s0.50   1.0         0.15         10         0.3          -0.5           greedy       100    81    0      19      81.0     72.22     87.49      67.5       232.4        9.97            97.0         47.8            2.4          
+t1     lin_w0.15_c0.30_s0.50   1.0         0.15         10         0.3          -0.5           learning_la  100    72    0      28      72.0     62.51     79.86      63.7       215.2        9.92            95.0         48.4            5.8          
+t1     lin_w0.15_c0.50_s0.35   1.0         0.15         10         0.5          -0.35          minimax      100    54    0      46      54.0     44.26     63.44      66.6       201.8        9.78            92.0         46.9            4.0          
+t1     lin_w0.15_c0.50_s0.35   1.0         0.15         10         0.5          -0.35          greedy       100    79    0      21      79.0     70.02     85.83      71.4       222.7        9.99            99.0         54.2            1.5          
+t1     lin_w0.15_c0.50_s0.35   1.0         0.15         10         0.5          -0.35          learning_la  100    62    0      38      62.0     52.21     70.9       62.8       209.2        9.96            96.0         44.0            4.3          
+t1     lin_w0.15_c0.50_s0.50   1.0         0.15         10         0.5          -0.5           minimax      100    62    0      38      62.0     52.21     70.9       63.6       203.6        9.91            97.0         43.2            5.4          
+t1     lin_w0.15_c0.50_s0.50   1.0         0.15         10         0.5          -0.5           greedy       100    88    0      12      88.0     80.19     93.0       68.0       232.4        9.92            95.0         47.2            2.8          
+t1     lin_w0.15_c0.50_s0.50   1.0         0.15         10         0.5          -0.5           learning_la  100    54    0      46      54.0     44.26     63.44      69.8       210.8        9.98            99.0         53.0            2.9          
+saved results/mcts_wall_grid.csv
+saved results/mcts_wall_grid.png
+
+Top 3 configs from T1 (candidates for 3-seed confirmation):
+  lin_w0.15_c0.30_s0.35    avg win:  78.0% | avg late walls:  3.9%
+  sqrt_w0.40_c0.15_s0.35   avg win:  75.0% | avg late walls:  4.5%
+  lin_w0.15_c0.15_s0.35    avg win:  74.0% | avg late walls:  4.4%
+
+Done in 77.8 min.

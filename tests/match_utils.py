@@ -13,10 +13,10 @@ game) are played first to make the games differ.
 """
 
 import random
-import time
 from typing import Callable, Dict, Optional
 
-from quoridor import GameState, RuleConfig, is_move_action
+from quoridor import RuleConfig
+from quoridor.util import play_game as run_game
 
 
 def play_game(
@@ -28,28 +28,12 @@ def play_game(
     seed: int = 0,
 ) -> Dict:
     """Play one game. Returns winner ('A', 'B' or None), plies, and per-agent think time."""
-    s = GameState(rules)
     agents = [None, None]
     agents[a_seat], agents[1 - a_seat] = agent_a, agent_b
-    agents[0].reset(0)
-    agents[1].reset(1)
-    rng = random.Random(seed)
+    s, moves = run_game(agents, rules, opening_plies, random.Random(seed))
     think = [0.0, 0.0]
-
-    for _ in range(opening_plies):
-        if s.is_over:
-            break
-        moves = [a for a in s.legal_actions() if is_move_action(a)]
-        if not moves:
-            break
-        s.step(rng.choice(moves))
-
-    while not s.is_over:
-        p = s.current
-        t0 = time.perf_counter()
-        a = agents[p].act(s.observation(p))
-        think[p] += time.perf_counter() - t0
-        s.step(a)  # raises IllegalActionError if an agent misbehaves
+    for m in moves:
+        think[m["player"]] += m["think"]
 
     winner = None if s.winner is None else ("A" if s.winner == a_seat else "B")
     return {

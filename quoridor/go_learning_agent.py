@@ -26,6 +26,7 @@ Needs torch and numpy (pip install -e ".[rl]").
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import random
 import time
@@ -96,6 +97,19 @@ def encode_observation(obs: Dict, state: GameState, prune_walls: bool = False) -
             if a not in good_walls:
                 mask[a] = False
     return planes, mask
+
+
+def learner_view(tracker: BeliefAgent, obs: Dict, state: GameState) -> GameState:
+    """The state the learner's input is built from.
+
+    Under fog, LearningAgent.act() only has its belief state (opponent at its
+    last known / guessed position), so training must encode from the same kind
+    of state, or the network learns from information it will not have in play.
+    `tracker` is a BeliefAgent reset to the learner's seat; it keeps the
+    opponent's last seen position across the game. Without fog it is the true state."""
+    if state.rules.fog_of_war and obs["phase"] != SETUP:
+        return tracker._belief_state(obs)
+    return state
 
 
 def to_absolute(action: int, player: int) -> int:
@@ -213,11 +227,12 @@ class LearningAgent(BeliefAgent):
         self.value_weight = value_weight
         self.rng = torch.Generator().manual_seed(seed if seed is not None else random.randrange(2**31))
 
+        self.checkpoint = None                # model file used (None when a net is passed in)
         if net is not None:
             self.net = net
             info = {}
         else:
-            path = checkpoint or DEFAULT_CHECKPOINT
+            path = self.checkpoint = checkpoint or DEFAULT_CHECKPOINT
             if not os.path.exists(path):
                 raise FileNotFoundError(f"no model at {path}, train one first")
             if path not in LearningAgent.loaded_nets:
@@ -274,8 +289,9 @@ class LearningAgent(BeliefAgent):
               + prior_weight * how much the network likes the move (log probability)
               + value_weight * the network's value of the position for us
         So the network picks WHICH moves to look at, and the score picks among them.
-        The weights are tuned in tests/go_tuning_analysis.py. Default: race + prior,
-        no value (the value head is still noisy after our short training).
+        The weights are tuned in tests/go_tuning_analysis.py. Class defaults: race + prior,
+        no value (the value head is still noisy after our short training). The registered
+        "learning_la" agent (util.py) uses the tuned setting: lookahead 10, race only (prior 0).
         This is not pure RL anymore - it is "PPO + 1-ply search".
         """
         me, opp = self.player, 1 - self.player
@@ -302,7 +318,7 @@ class LearningAgent(BeliefAgent):
         best, best_score = None, -float("inf")
         for (ca, a, after), value in zip(candidates, values):
             race = (after.path_length(opp) - after.path_length(me)) / 10.0
-            prior = float(np.log(probs[ca] + 1e-9)) / 10.0
+            prior = math.log(float(probs[ca]) + 1e-9) / 10.0
             score = self.race_weight * race + self.prior_weight * prior + self.value_weight * value
             if score > best_score:
                 best, best_score = a, score
@@ -413,6 +429,8 @@ class PPOTrainer:
         """Learner plays `seat`. Returns (trajectory, result +1/0/-1, walls used)."""
         state = GameState(self.rules)
         opponent.reset(1 - seat)
+        tracker = BeliefAgent(self.rules)    # the learner's belief about a hidden opponent
+        tracker.reset(seat)
 
         # random opening so deterministic opponents don't give the same game every time
         for _ in range(self.rng.randint(0, self.opening_plies)):
@@ -428,7 +446,8 @@ class PPOTrainer:
                 state.step(opponent.act(state.observation(state.current)))
                 continue
 
-            planes, mask = encode_observation(state.observation(seat), state, self.prune_walls)
+            obs = state.observation(seat)
+            planes, mask = encode_observation(obs, learner_view(tracker, obs, state), self.prune_walls)
             logits, value = self.net(torch.from_numpy(planes).unsqueeze(0))
             dist = torch.distributions.Categorical(
                 logits=masked_logits(logits, torch.from_numpy(mask).unsqueeze(0)))
@@ -541,6 +560,8 @@ class PPOTrainer:
             agents[seat], agents[1 - seat] = teacher, opponent
             agents[0].reset(0)
             agents[1].reset(1)
+            tracker = BeliefAgent(self.rules)   # what the student would believe (matters under fog)
+            tracker.reset(seat)
 
             state = GameState(self.rules)
             first = len(A)
@@ -552,7 +573,7 @@ class PPOTrainer:
                     continue
                 a = agents[p].act(obs)
                 if p == seat:
-                    planes, mask = encode_observation(obs, state, self.prune_walls)
+                    planes, mask = encode_observation(obs, learner_view(tracker, obs, state), self.prune_walls)
                     target = to_absolute(a, p)      # flipping twice gives back the action
                     mask[target] = True
                     X.append(planes)
@@ -708,7 +729,7 @@ def _worker_play(weights, pool, jobs):
 
 def evaluate(checkpoint: str, opponent: str, games: int = 20, seed: int = 0) -> Dict:
     """Trained agent (best action) vs another agent, 2 random opening moves per game."""
-    from .util import make_agent, play_opening
+    from .util import make_agent, play_game
 
     wins = losses = draws = walls = 0
     think = 0.0
@@ -718,20 +739,12 @@ def evaluate(checkpoint: str, opponent: str, games: int = 20, seed: int = 0) -> 
         agents = [None, None]
         agents[seat] = LearningAgent(checkpoint=checkpoint)
         agents[1 - seat] = make_agent(opponent, seed=seed + g)
-        agents[0].reset(0)
-        agents[1].reset(1)
 
-        state = GameState()
-        play_opening(state, 2, random.Random(seed + g))
-        while not state.is_over:
-            p = state.current
-            t0 = time.perf_counter()
-            a = agents[p].act(state.observation(p))
-            if p == seat:
-                think += time.perf_counter() - t0
-                moves += 1
-                walls += is_wall_action(a)
-            state.step(a)
+        state, log = play_game(agents, None, 2, random.Random(seed + g))
+        mine = [m for m in log if m["player"] == seat]
+        think += sum(m["think"] for m in mine)
+        moves += len(mine)
+        walls += sum(m["wall"] for m in mine)
 
         if state.winner is None:
             draws += 1

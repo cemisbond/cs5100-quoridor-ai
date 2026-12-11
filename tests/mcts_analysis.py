@@ -47,8 +47,8 @@ from analysis_common import (  # noqa: E402
 )
 from quoridor.base_agents import GreedyAgent, MinimaxAgent  # noqa: E402
 from quoridor.cem_mcts_agent import MCTSAgent  # noqa: E402
-from quoridor.engine import OVER, GameState, RuleConfig  # noqa: E402
-from quoridor.util import play_opening  # noqa: E402
+from quoridor.engine import RuleConfig  # noqa: E402
+from quoridor.util import play_game  # noqa: E402
 
 # Baseline MCTS configuration held constant while sweeping each single parameter
 BASELINE_MCTS = {
@@ -216,29 +216,14 @@ def _play_mcts_match(
 ) -> dict:
     """Play one alternating-seat match with varied per-game openings and fixed MCTS seed."""
     rules = RuleConfig(fog_of_war=fog)
-    state = GameState(rules)
-    play_opening(state, opening_plies, random.Random(sweep_seed * 1000 + game_idx))
-
     mcts_seat = game_idx % 2
-    mcts_agent = MCTSAgent(seed=sweep_seed, rules=rules, **mcts_kwargs)
-    opp_agent = _make_opponent(opp_name, rules)
-
     agents = [None, None]
-    agents[mcts_seat] = mcts_agent
-    agents[1 - mcts_seat] = opp_agent
-    agents[0].reset(0)
-    agents[1].reset(1)
+    agents[mcts_seat] = MCTSAgent(seed=sweep_seed, rules=rules, **mcts_kwargs)
+    agents[1 - mcts_seat] = _make_opponent(opp_name, rules)
 
-    mcts_think = []
-    while state.phase != OVER:
-        p = state.current
-        obs = state.observation(p)
-        t0 = time.perf_counter()
-        action = agents[p].act(obs)
-        dt = time.perf_counter() - t0
-        if p == mcts_seat:
-            mcts_think.append(dt)
-        state.step(action)
+    state, moves = play_game(agents, rules, opening_plies,
+                             random.Random(sweep_seed * 1000 + game_idx))
+    mcts_think = [m["think"] for m in moves if m["player"] == mcts_seat]
 
     if state.winner is None:
         outcome = "draw"

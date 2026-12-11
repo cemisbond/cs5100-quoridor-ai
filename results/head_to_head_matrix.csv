@@ -1,0 +1,7 @@
+agent \ vs,mcts,learning_la,minimax,learning,greedy,random,overall
+mcts,-,87,70,79,90,100,85.2
+learning_la,13,-,39,91,76,100,63.8
+minimax,30,61,-,42,80,100,62.6
+learning,16,9,30,-,58,100,42.6
+greedy,10,24,20,42,-,100,39.2
+random,0,0,0,0,0,-,0.0

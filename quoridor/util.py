@@ -1,11 +1,12 @@
-"""Agent registry, factory, and parallelizable self-play utilities."""
+"""Agent registry, factory, the shared game loop, and parallelizable self-play utilities."""
 
 import inspect
 import random
-from typing import Optional, Tuple
+import time
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from .base_agents import Agent, GreedyAgent, MinimaxAgent, RandomAgent
-from .engine import OVER, PLAY, GameState, RuleConfig, is_move_action
+from .engine import OVER, PLAY, GameState, RuleConfig, is_move_action, is_wall_action
 
 # ---------------------------------------------------------------------------
 # Agent registry & factory - CEM & GO Agent Imports
@@ -73,6 +74,53 @@ def play_opening(state: GameState, plies: int, rng: random.Random) -> None:
         state.step(rng.choice(moves))
 
 
+def play_game(
+    agents: Sequence[Agent],
+    rules: Optional[RuleConfig] = None,
+    opening_plies: int = 0,
+    opening_rng: Optional[random.Random] = None,
+) -> Tuple[GameState, List[Dict]]:
+    """Play one full game: agents[0] sits in seat 0, agents[1] in seat 1.
+
+    This is the single game loop shared by self-play, the analysis scripts, the
+    tuning scripts and the tests. Returns the final state plus one record per
+    agent move (the random opening moves are not logged):
+        player      seat that moved (0 or 1)
+        ply         state.turn after the move (1-based)
+        action      action index
+        wall        True if the action placed a wall
+        think       seconds spent in agent.act()
+        legal       number of legal actions in the observation
+        considered  actions the agent searched at the root (agent.root_size, if it has one)
+        nodes       search nodes for the move (agent.nodes, if it has one)
+    """
+    agents[0].reset(0)
+    agents[1].reset(1)
+    state = GameState(rules)
+    if opening_plies:
+        play_opening(state, opening_plies, opening_rng or random.Random())
+
+    moves: List[Dict] = []
+    while state.phase != OVER:
+        p = state.current
+        obs = state.observation(p)
+        started = time.perf_counter()
+        action = agents[p].act(obs)
+        think = time.perf_counter() - started
+        state.step(action)   # raises IllegalActionError if an agent misbehaves
+        moves.append({
+            "player": p,
+            "ply": state.turn,
+            "action": action,
+            "wall": is_wall_action(action),
+            "think": think,
+            "legal": sum(obs["action_mask"]),
+            "considered": getattr(agents[p], "root_size", None),
+            "nodes": getattr(agents[p], "nodes", None),
+        })
+    return state, moves
+
+
 def play_single_game(
     game_idx: int,
     a_name: str,
@@ -90,13 +138,6 @@ def play_single_game(
     agents[1 - a_seat] = make_agent(
         b_name, seed=None if seed is None else seed + 2 * game_idx + 1, rules=rules
     )
-    agents[0].reset(0)
-    agents[1].reset(1)
-
-    state = GameState(rules)
     rng = random.Random(None if seed is None else seed * 1_000_003 + game_idx)
-    play_opening(state, opening_plies, rng)
-    while state.phase != OVER:
-        state.step(agents[state.current].act(state.observation(state.current)))
-
+    state, _ = play_game(agents, rules, opening_plies, rng)
     return state.winner, a_seat, state.turn

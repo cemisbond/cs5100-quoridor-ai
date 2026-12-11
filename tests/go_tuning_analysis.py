@@ -30,8 +30,8 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_DIR)
 
-from quoridor.engine import OVER, GameState  # noqa: E402
-from quoridor.util import make_agent, play_opening  # noqa: E402
+from quoridor.util import make_agent  # noqa: E402
+from quoridor.util import play_game as run_game  # noqa: E402
 
 RESULTS_DIR = os.path.join(REPO_DIR, "results")
 
@@ -51,13 +51,8 @@ def play_game(config, opponent, game_idx, seed):
     agents = [None, None]
     agents[seat] = make_go_agent(config, seed + game_idx)
     agents[1 - seat] = make_agent(opponent, seed=seed + game_idx)
-    agents[0].reset(0)
-    agents[1].reset(1)
-
-    state = GameState()
-    play_opening(state, 2, random.Random(seed * 1000 + game_idx))   # same openings for every setting
-    while state.phase != OVER:
-        state.step(agents[state.current].act(state.observation(state.current)))
+    # same openings for every setting
+    state, _ = run_game(agents, None, 2, random.Random(seed * 1000 + game_idx))
     return config, opponent, state.winner == seat, state.turn
 
 

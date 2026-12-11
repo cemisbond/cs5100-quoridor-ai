@@ -6,16 +6,21 @@ Shared code for the 3 analysis scripts (proposal p.5, "Results Expected"):
 
 All 3 scripts use the same games, so each pairing is played once and saved in
 results/games/ as a .jsonl file (one game per line). The other scripts load it
-from there instead of playing again (use --fresh to replay).
+from there instead of playing again (use --fresh to replay). The filename holds a
+hash of both agents' settings (and model file), so changing an agent's defaults
+or retraining its model makes the scripts play the games again automatically.
 
-Pairings from the proposal: baseline vs mcts, baseline vs rl, mcts vs rl
-    baseline = depth-2 minimax (alpha-beta)
-    mcts     = Cem's MCTSAgent
-    rl       = Go's LearningAgent (PPO)
+Pairings: a full round robin of the 6 agents (15 pairings, 5 opponents each)
+    minimax     = depth-2 alpha-beta (the "baseline" of the proposal)
+    mcts        = Cem's MCTSAgent
+    learning    = Go's LearningAgent (pure PPO, the "rl" of the proposal)
+    learning_la = Go's LearningAgent + 1-ply lookahead
+    greedy, random
 """
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import random
@@ -28,8 +33,13 @@ sys.path.insert(0, REPO_DIR)
 RESULTS_DIR = os.path.join(REPO_DIR, "results")
 GAMES_DIR = os.path.join(RESULTS_DIR, "games")
 
-from quoridor.engine import OVER, GameState, RuleConfig, is_wall_action
-from quoridor.util import AGENTS, play_opening
+from quoridor.engine import RuleConfig  # noqa: E402
+from quoridor.util import AGENTS  # noqa: E402
+from quoridor.util import play_game as run_game  # noqa: E402
+
+# The MCTS tuning scripts (mcts_*.py) default to seed 0. The final analysis uses a
+# different seed so the reported results come from openings the tuning never saw.
+EVAL_SEED = 1
 
 # name used in the report -> name in AGENTS
 AGENT_NAMES = {
@@ -43,21 +53,10 @@ AGENT_NAMES = {
     "rl": "learning",        
 }
 
-PAIRINGS = [
-    ("minimax", "random"),
-    ("minimax", "greedy"),
-    ("mcts", "random"),
-    ("mcts", "greedy"),
-    ("mcts", "minimax"),
-    ("learning", "random"),
-    ("learning", "greedy"),
-    ("learning", "minimax"),
-    ("learning", "mcts"),
-    ("learning_la", "random"),      # Go's agent + 1-ply lookahead
-    ("learning_la", "greedy"),
-    ("learning_la", "minimax"),
-    ("learning_la", "mcts"),
-]
+# Full round robin: every agent plays every other agent exactly once (5 opponents
+# each), so the pooled "overall win %" compares agents over the same opponent set.
+ROUND_ROBIN = ["mcts", "learning_la", "minimax", "learning", "greedy", "random"]
+PAIRINGS = [(a, b) for i, a in enumerate(ROUND_ROBIN) for b in ROUND_ROBIN[i + 1:]]
 
 
 def make_agent(name, seed, rules):
@@ -81,35 +80,40 @@ def play_game(game_idx, a, b, seed, fog, opening_plies):
     agents = [None, None]
     agents[a_seat] = make_agent(a, seed + 2 * game_idx, rules)
     agents[1 - a_seat] = make_agent(b, seed + 2 * game_idx + 1, rules)
-    agents[0].reset(0)
-    agents[1].reset(1)
     side = {a_seat: "A", 1 - a_seat: "B"}
 
-    state = GameState(rules)
-    play_opening(state, opening_plies, random.Random(seed * 1000 + game_idx))
-
-    moves = []
-    while state.phase != OVER:
-        p = state.current
-        obs = state.observation(p)
-        start = time.perf_counter()
-        action = agents[p].act(obs)
-        think = time.perf_counter() - start
-        state.step(action)
-
-        moves.append({
-            "ply": state.turn,
-            "side": side[p],
-            "wall": is_wall_action(action),
-            "think": think,                                       # seconds
-            "legal": sum(obs["action_mask"]),                     # all legal actions
-            "considered": getattr(agents[p], "root_size", None),  # actions after pruning
-            "nodes": getattr(agents[p], "nodes", None),           # search nodes for this move
-        })
+    state, log = run_game(agents, rules, opening_plies, random.Random(seed * 1000 + game_idx))
+    moves = [{"ply": m["ply"], "side": side[m["player"]], "wall": m["wall"],
+              "think": m["think"],             # seconds
+              "legal": m["legal"],             # all legal actions
+              "considered": m["considered"],   # actions after pruning
+              "nodes": m["nodes"]}             # search nodes for this move
+             for m in log]
 
     winner = None if state.winner is None else side[state.winner]
     return {"game": game_idx, "a": a, "b": b, "a_seat": a_seat, "winner": winner,
             "plies": state.turn, "walls_start": rules.walls_per_player, "moves": moves}
+
+
+# Attributes that change while an agent plays; every other primitive attribute is a setting.
+_RUNTIME_ATTRS = {"player", "nodes", "root_size", "last_seen", "last_value"}
+
+
+def agent_signature(name, rules):
+    """Short hash of an agent's settings (and its model file, if it has one).
+
+    Part of the cache filename, so changing a default (e.g. MCTS exploration) or
+    retraining a model makes the analysis replay the games instead of silently
+    reusing games played by the old agent."""
+    agent = make_agent(name, 0, rules)
+    settings = {k: v for k, v in sorted(vars(agent).items())
+                if k not in _RUNTIME_ATTRS and isinstance(v, (bool, int, float, str, type(None)))}
+    settings["class"] = type(agent).__name__
+    checkpoint = settings.pop("checkpoint", None)   # the file contents matter, not its path
+    if checkpoint:
+        with open(checkpoint, "rb") as f:
+            settings["model_md5"] = hashlib.md5(f.read()).hexdigest()
+    return hashlib.md5(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:8]
 
 
 def get_games(a, b, args):
@@ -117,7 +121,10 @@ def get_games(a, b, args):
     if args.games <= 0:
         return []
 
-    name = f"{a}_vs_{b}_n{args.games}_s{args.seed}_o{args.opening_plies}{'_fog' if args.fog else ''}.jsonl"
+    rules = RuleConfig(fog_of_war=args.fog)
+    sig = agent_signature(a, rules) + agent_signature(b, rules)
+    name = (f"{a}_vs_{b}_n{args.games}_s{args.seed}_o{args.opening_plies}"
+            f"{'_fog' if args.fog else ''}_{sig}.jsonl")
     path = os.path.join(GAMES_DIR, name)
 
     if os.path.exists(path) and not args.fresh:
@@ -165,10 +172,14 @@ def make_parser(description):
     ap = argparse.ArgumentParser(description=description)
     ap.add_argument("--games", type=int, default=100, help="games per pairing (proposal: 100)")
     ap.add_argument("--pairings", nargs="*", metavar="A:B",
-                    help="e.g. mcts:minimax learning:greedy (names: minimax, mcts, learning, greedy, random)")
+                    help="e.g. mcts:minimax learning_la:minimax (names: minimax, mcts, learning, learning_la, greedy, random)")
     ap.add_argument("--workers", type=int, default=None, help="parallel processes (default: all CPUs)")
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--opening-plies", type=int, default=2, help="random pawn moves at the start")
+    ap.add_argument("--seed", type=int, default=EVAL_SEED,
+                    help=f"base seed (default {EVAL_SEED}; the MCTS tuning scripts used 0)")
+    # 2 random pawn moves allow only 9 openings, so two deterministic agents could play at most
+    # 18 different games (9 openings x 2 seat orders). 4 moves give 100 openings.
+    ap.add_argument("--opening-plies", type=int, default=4,
+                    help="random pawn moves at the start (default 4 = 100 distinct openings)")
     ap.add_argument("--fog", action="store_true")
     ap.add_argument("--fresh", action="store_true", help="replay the games instead of loading them")
     ap.add_argument("--no-plots", action="store_true")

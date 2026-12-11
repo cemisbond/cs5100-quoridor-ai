@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import replace
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from .engine import (
     N, NUM_CELLS, SETUP, UNREACHABLE, WN, Cell, GameState, RuleConfig,
@@ -87,21 +87,33 @@ class BeliefAgent(Agent):
         super().reset(player)
         self.last_seen = None
 
+    def _opponent_target(self) -> Cell:
+        """Where the opponent was last seen (its start square if never seen)."""
+        return self.last_seen or (N // 2, home_row(1 - self.player))
+
+    def _hidden_candidates(self, obs: Dict) -> Tuple[List[Cell], List[int]]:
+        """Hidden cells the opponent could stand on, plus its distance field.
+
+        Walls are never hidden, so cells walled off from the opponent's goal row
+        cannot hold the opponent (every legal position keeps a path) and are
+        dropped. Falls back to every hidden cell if none qualifies."""
+        board = obs["board"]
+        hidden = [(x, y) for y in range(N) for x in range(N) if board[y][x] == -1]
+        walls_only = GameState.from_position([(0, 0), (0, N - 1)], _walls_from_obs(obs))
+        dist = walls_only.distance_field(1 - self.player)
+        reachable = [c for c in hidden if dist[c[1] * N + c[0]] < UNREACHABLE]
+        return reachable or hidden, dist
+
     def _opponent_guess(self, obs: Dict) -> Cell:
         if obs["opponent_position"] is not None:
             self.last_seen = obs["opponent_position"]
             return self.last_seen
-        opp = 1 - self.player
-        target = self.last_seen or (N // 2, home_row(opp))
-        board = obs["board"]
-        hidden = [(x, y) for y in range(N) for x in range(N) if board[y][x] == -1]
-        if not hidden:
+        target = self._opponent_target()
+        cells, dist = self._hidden_candidates(obs)
+        if not cells:
             return target
-        walls_only = GameState.from_position([(0, 0), (0, N - 1)], _walls_from_obs(obs))
-        dist = walls_only.distance_field(opp)
-        reachable = [c for c in hidden if dist[c[1] * N + c[0]] < UNREACHABLE] or hidden
-        return min(reachable, key=lambda c: (abs(c[0] - target[0]) + abs(c[1] - target[1]),
-                                             dist[c[1] * N + c[0]]))
+        return min(cells, key=lambda c: (abs(c[0] - target[0]) + abs(c[1] - target[1]),
+                                         dist[c[1] * N + c[0]]))
 
     def _belief_state(self, obs: Dict) -> GameState:
         me = self.player

@@ -720,12 +720,62 @@ class GameState:
     def visible_mask(self, player: int) -> List[bool]:
         return [self.is_visible(player, (i % N, i // N)) for i in range(NUM_CELLS)]
 
+    def observed_action_mask(self, player: int) -> List[bool]:
+        """Action mask that does not leak the position of a hidden opponent.
+
+        Without fog, or when the opponent is visible, this is action_mask().
+        Otherwise wall legality would depend on where the hidden opponent stands
+        (a wall that cuts off its only path is illegal), so the mask would give
+        that position away. A wall is then offered only if it is legal wherever
+        the opponent could be: it keeps `player`'s own path, and every hidden
+        cell that can currently reach the opponent's goal can still reach it.
+        The true position is one of those cells, so every offered wall is also
+        truly legal (the result is a subset of action_mask()).
+
+        Pawn moves need no change: jumps happen only next to the opponent, and
+        those cells are visible when see_adjacent_to_pawn is on (the default).
+        """
+        opp = 1 - player
+        if (not self.rules.fog_of_war or self.phase != PLAY or player != self.current
+                or self.is_visible(player, self.pos[opp])):
+            return self.action_mask()
+
+        mask = [False] * NUM_ACTIONS
+        for x, y in self.pawn_moves(player):
+            mask[move_action(x, y)] = True
+        if self.walls_left[player] <= 0:
+            return mask
+
+        visible = self.visible_mask(player)
+        dist = self.distance_field(opp)
+        candidates = [i for i in range(NUM_CELLS) if not visible[i] and dist[i] < UNREACHABLE]
+        my_path = self.shortest_path(player)
+        my_edges = path_edges(my_path) if my_path is not None else set()
+        for o, base in ((H, H_WALL_OFFSET), (V, V_WALL_OFFSET)):
+            for cy in range(WN):
+                for cx in range(WN):
+                    if not self._slot_free(o, cx, cy):
+                        continue
+                    e1, e2 = wall_edges(o, cx, cy)
+                    self._set_blocks(o, cx, cy, 1)
+                    try:
+                        if (e1 in my_edges or e2 in my_edges) and not self.has_path(player):
+                            continue
+                        after = self.distance_field(opp)
+                        if all(after[i] < UNREACHABLE for i in candidates):
+                            mask[base + cy * WN + cx] = True
+                    finally:
+                        self._set_blocks(o, cx, cy, 0)
+        return mask
+
     def observation(self, player: Optional[int] = None) -> Dict:
         """What one player is allowed to see. All coordinates are absolute.
 
         board[y][x]: -1 hidden by fog, 0 empty, 1 own pawn, 2 opponent pawn.
         h_walls / v_walls[cy][cx]: 1 if a wall occupies that centre (walls are
-        never hidden). action_mask is all False unless it is this player's turn.
+        never hidden). action_mask is all False unless it is this player's turn;
+        under fog it comes from observed_action_mask(), so it cannot reveal a
+        hidden opponent's position.
         """
         p = self.current if player is None else player
         mask = self.visible_mask(p)
@@ -749,7 +799,7 @@ class GameState:
             "opponent_walls_left": self.walls_left[1 - p],
             "h_walls": [[1 if slots[cy * WN + cx] == 1 else 0 for cx in range(WN)] for cy in range(WN)],
             "v_walls": [[1 if slots[cy * WN + cx] == 2 else 0 for cx in range(WN)] for cy in range(WN)],
-            "action_mask": self.action_mask() if (p == self.current and not self.is_over)
+            "action_mask": self.observed_action_mask(p) if (p == self.current and not self.is_over)
             else [False] * NUM_ACTIONS,
             "winner": self.winner,
         }

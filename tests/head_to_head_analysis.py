@@ -8,7 +8,12 @@ advantage in Quoridor.
     python tests/head_to_head_analysis.py
     python tests/head_to_head_analysis.py --games 20 --workers 4
 
-Saves results/head_to_head.csv, results/head_to_head_overall.csv, results/head_to_head.png
+Also prints a win-rate matrix: cell (row, column) = the row agent's win % against
+the column agent (draws count as not won, so a cell and its mirror can sum to
+less than 100).
+
+Saves results/head_to_head.csv, results/head_to_head_overall.csv, results/head_to_head_matrix.csv,
+results/head_to_head.png, results/head_to_head_matrix.png
 """
 
 import os
@@ -73,10 +78,31 @@ def main():
     print_table("Overall win rate", o_headers, overall)
     save_csv("head_to_head_overall.csv", o_headers, overall)
 
-    # PART 3 - PLOT (stacked bar per pairing)
+    # PART 3 - WIN-RATE MATRIX (row agent's win % vs column agent), agents in overall-rank order
+    order = [r[0] for r in overall]
+    matrix = {}   # (row agent, column agent) -> win %
+    for (a, b), games in all_games.items():
+        if not games:
+            continue
+        n = len(games)
+        matrix[(a, b)] = 100 * sum(g["winner"] == "A" for g in games) / n
+        matrix[(b, a)] = 100 * sum(g["winner"] == "B" for g in games) / n
+    m_headers = ["agent \\ vs"] + order + ["overall"]
+    m_rows = []
+    for row in order:
+        cells = ["-" if row == col else
+                 (f"{matrix[(row, col)]:.0f}" if (row, col) in matrix else "") for col in order]
+        m_rows.append([row] + cells + [f"{100 * totals[row][0] / totals[row][2]:.1f}"])
+    print_table("Win-rate matrix (row agent's win % vs column agent)", m_headers, m_rows)
+    save_csv("head_to_head_matrix.csv", m_headers, m_rows)
+
+    # PART 4 - PLOTS
     plt = get_pyplot()
     if plt is None or args.no_plots:
         return
+    plot_matrix(plt, order, matrix)
+
+    # stacked bar per pairing
     labels, a_pct, draw_pct, b_pct = [], [], [], []
     for (a, b), games in all_games.items():
         if not games:
@@ -108,6 +134,33 @@ def main():
     ax.set_title("Head-to-head results")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.3), ncol=3, frameon=False, fontsize=8)
     save_plot(fig, "head_to_head.png")
+
+
+def plot_matrix(plt, order, matrix):
+    """Heatmap of the win-rate matrix: blue = row agent wins, orange = row agent loses."""
+    k = len(order)
+    if k < 2:
+        return
+    data = [[matrix.get((r, c), float("nan")) if r != c else float("nan") for c in order] for r in order]
+    fig, ax = plt.subplots(figsize=(1.1 * k + 2, 1.0 * k + 1))
+    im = ax.imshow(data, cmap="RdBu", vmin=0, vmax=100)
+    for i, r in enumerate(order):
+        for j, c in enumerate(order):
+            if r == c:
+                ax.text(j, i, "-", ha="center", va="center", color="#888888")
+            elif (r, c) in matrix:
+                v = matrix[(r, c)]
+                ax.text(j, i, f"{v:.0f}", ha="center", va="center",
+                        color="white" if abs(v - 50) > 30 else "black")
+    ax.set_xticks(range(k))
+    ax.set_xticklabels(order, rotation=30, ha="right")
+    ax.set_yticks(range(k))
+    ax.set_yticklabels(order)
+    ax.set_xlabel("opponent")
+    ax.set_ylabel("agent")
+    ax.set_title("Win rate % (row agent vs column agent)")
+    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    save_plot(fig, "head_to_head_matrix.png")
 
 
 if __name__ == "__main__":
